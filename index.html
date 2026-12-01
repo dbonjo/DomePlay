@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DomePlay</title>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <!-- Demuxer MPEG-TS puro JS + Decoder H.264 WebAssembly (nessun tag <video>) -->
+  <script src="https://cdn.jsdelivr.net/npm/mux.js@7.0.3/dist/mux.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/mbebenita/Broadway@master/Player/Decoder.js"></script>
   <style>
     :root {
       --bg: #0c0d10;
@@ -43,14 +45,13 @@
     }
     input:focus { border-color: var(--accent); }
 
-    /* Riquadro 16:9 proporzionato sia in finestra che a schermo intero */
+    /* Riquadro 16:9 proporzionato */
     .player-wrap {
       position: relative; width: 100%; max-width: calc(52vh * 16 / 9); margin: 0 auto 10px auto;
       background: #000; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
       aspect-ratio: 16 / 9; cursor: pointer;
     }
     canvas, iframe { width: 100%; height: 100%; object-fit: contain; border: 0; display: block; background: #000; }
-    #tv-video { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
 
     .now-playing {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -124,15 +125,14 @@
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
   </div>
 
-  <!-- RIQUADRO CANVAS ANTI-BLOCCO MARCIA -->
+  <!-- NESSUN TAG <VIDEO>: SOLO CANVAS PURO WEBASSEMBLY -->
   <div id="player-container" class="player-wrap" onclick="toggleFullscreenCanvas()">
-    <video id="tv-video" playsinline webkit-playsinline autoplay crossorigin="anonymous"></video>
-    <canvas id="tv-canvas" width="854" height="480"></canvas>
+    <canvas id="tv-canvas" width="720" height="404"></canvas>
     <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   </div>
 
   <div class="now-playing">
-    <div><span class="status-dot"></span><strong id="np-title">Pronto (tocca il video per schermo intero)</strong></div>
+    <div><span class="status-dot"></span><strong id="np-title">Pronto (Modalità GigaPlay Canvas attiva)</strong></div>
     <div class="row">
       <button style="padding: 8px 12px; min-height: 40px; font-size: 0.9rem;" onclick="toggleFullscreenCanvas()">⛶ Schermo intero</button>
       <button style="padding: 8px 14px; min-height: 40px; font-size: 0.9rem;" onclick="stopAll()">⏹ Stop</button>
@@ -185,31 +185,189 @@
     let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
     let currentStreamUrl = localStorage.getItem('dp_last_url') || '';
     let currentStreamName = localStorage.getItem('dp_last_name') || '';
-    let hls = null;
-    let userPaused = false;
-    let drawTimer = null;
-    let watchdogTimer = null;
 
-    const videoEl = document.getElementById('tv-video');
     const canvasEl = document.getElementById('tv-canvas');
     const ctx = canvasEl.getContext('2d', { alpha: false });
     const ytFrame = document.getElementById('yt-frame');
     const npTitle = document.getElementById('np-title');
 
-    function startCanvasRenderer() {
-      if (drawTimer) clearInterval(drawTimer);
-      drawTimer = setInterval(() => {
-        if (!videoEl.paused && !videoEl.ended && videoEl.readyState >= 2) {
-          ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-        }
-      }, 40);
+    // Stato motore WebAssembly + WebAudio (zero tag <video>)
+    let activeSessionId = 0;
+    let h264Decoder = null;
+    let audioCtx = null;
+    let nextAudioTime = 0;
+    let frameQueue = [];
+    let renderLoopId = null;
+    let imgDataCache = null;
 
-      if (watchdogTimer) clearInterval(watchdogTimer);
-      watchdogTimer = setInterval(() => {
-        if (currentStreamUrl && !userPaused && videoEl.paused && videoEl.readyState >= 2) {
-          videoEl.play().catch(() => {});
+    function initWebAudio() {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!audioCtx && AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      nextAudioTime = audioCtx ? audioCtx.currentTime + 0.15 : 0;
+    }
+
+    function initH264Decoder() {
+      if (typeof Decoder === 'undefined') return null;
+      const dec = new Decoder({ rgb: true });
+      dec.onPictureDecoded = function(buffer, width, height) {
+        if (!buffer || !width || !height) return;
+        const copy = new Uint8ClampedArray(buffer.length);
+        copy.set(buffer);
+        // Mantiene buffer fluido senza accumulare ritardo su Intel Atom
+        if (frameQueue.length > 45) frameQueue.splice(0, frameQueue.length - 30);
+        frameQueue.push({ data: copy, width, height });
+      };
+      return dec;
+    }
+
+    function startCanvasFrameLoop() {
+      if (renderLoopId) clearInterval(renderLoopId);
+      // 25 fps (40ms) sincronizzati con lo standard PAL europeo
+      renderLoopId = setInterval(() => {
+        if (frameQueue.length === 0) return;
+        const frame = frameQueue.shift();
+        if (canvasEl.width !== frame.width || canvasEl.height !== frame.height) {
+          canvasEl.width = frame.width;
+          canvasEl.height = frame.height;
+          imgDataCache = ctx.createImageData(frame.width, frame.height);
+        } else if (!imgDataCache) {
+          imgDataCache = ctx.createImageData(frame.width, frame.height);
         }
-      }, 500);
+        imgDataCache.data.set(frame.data);
+        ctx.putImageData(imgDataCache, 0, 0);
+      }, 40);
+    }
+
+    function buildAdtsPacket(aacFrame, sampleRateIdx = 4, channelConfig = 2) {
+      const frameLen = aacFrame.byteLength + 7;
+      const adts = new Uint8Array(frameLen);
+      adts[0] = 0xFF;
+      adts[1] = 0xF1; // MPEG-4, Layer 0, no CRC
+      adts[2] = ((1) << 6) | ((sampleRateIdx & 0x0F) << 2) | ((channelConfig >> 2) & 0x01);
+      adts[3] = ((channelConfig & 0x03) << 6) | ((frameLen >> 11) & 0x03);
+      adts[4] = (frameLen >> 3) & 0xFF;
+      adts[5] = ((frameLen & 0x07) << 5) | 0x1F;
+      adts[6] = 0xFC;
+      adts.set(aacFrame, 7);
+      return adts.buffer;
+    }
+
+    async function queueAacAudioFrames(adtsChunks) {
+      if (!audioCtx || adtsChunks.length === 0) return;
+      let totalLen = 0;
+      for (const c of adtsChunks) totalLen += c.byteLength;
+      const combined = new Uint8Array(totalLen);
+      let offset = 0;
+      for (const c of adtsChunks) {
+        combined.set(new Uint8Array(c), offset);
+        offset += c.byteLength;
+      }
+      try {
+        const audioBuffer = await audioCtx.decodeAudioData(combined.buffer);
+        const src = audioCtx.createBufferSource();
+        src.buffer = audioBuffer;
+        src.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+        if (nextAudioTime < now) nextAudioTime = now + 0.05;
+        src.start(nextAudioTime);
+        nextAudioTime += audioBuffer.duration;
+      } catch (e) {}
+    }
+
+    function processTsSegment(tsBytes, sessionId) {
+      if (sessionId !== activeSessionId || typeof muxjs === 'undefined') return;
+      const transmuxer = new muxjs.mp2t.Transmuxer();
+      const videoNals = [];
+      const audioAdts = [];
+
+      transmuxer.on('data', (segment) => {
+        if (segment.type === 'video' && segment.data) {
+          videoNals.push(segment.data);
+        } else if (segment.type === 'audio' && segment.data) {
+          audioAdts.push(buildAdtsPacket(segment.data));
+        }
+      });
+
+      transmuxer.push(new Uint8Array(tsBytes));
+      transmuxer.flush();
+
+      // Invia le unità H.264 al decoder WebAssembly
+      if (h264Decoder && videoNals.length > 0) {
+        for (const nal of videoNals) {
+          h264Decoder.decode(nal);
+        }
+      }
+
+      // Invia i pacchetti AAC alla Web Audio API
+      if (audioAdts.length > 0) {
+        queueAacAudioFrames(audioAdts);
+      }
+    }
+
+    async function runHlsCanvasEngine(m3u8Url, name, sessionId) {
+      const seenSegments = new Set();
+      let firstFrameShown = false;
+
+      while (sessionId === activeSessionId) {
+        try {
+          const res = await fetch(m3u8Url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const playlistText = await res.text();
+          if (sessionId !== activeSessionId) return;
+
+          const lines = playlistText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          const segUrls = [];
+          let targetDuration = 4;
+
+          for (const line of lines) {
+            if (line.startsWith('#EXT-X-TARGETDURATION:')) {
+              const td = parseInt(line.split(':')[1], 10);
+              if (!isNaN(td) && td > 0) targetDuration = td;
+            } else if (!line.startsWith('#')) {
+              const absUrl = line.startsWith('/') ? line : new URL(line, window.location.origin + m3u8Url).href;
+              segUrls.push(absUrl);
+            }
+          }
+
+          // Se è una master playlist con sotto-flussi, prende il primo flusso (SD)
+          if (playlistText.includes('#EXT-X-STREAM-INF') && segUrls.length > 0) {
+            m3u8Url = segUrls[0];
+            continue;
+          }
+
+          // Scarica solo gli ultimi 2 segmenti nuovi per ridurre latenza e carico CPU
+          const freshSegments = segUrls.filter(u => !seenSegments.has(u)).slice(-2);
+          for (const segUrl of freshSegments) {
+            if (sessionId !== activeSessionId) return;
+            seenSegments.add(segUrl);
+            if (seenSegments.size > 60) {
+              const firstKey = seenSegments.values().next().value;
+              seenSegments.delete(firstKey);
+            }
+
+            const segRes = await fetch(segUrl);
+            if (segRes.ok) {
+              const buf = await segRes.arrayBuffer();
+              processTsSegment(buf, sessionId);
+              if (!firstFrameShown) {
+                firstFrameShown = true;
+                npTitle.textContent = `${name} (Canvas Anti-Blocco)`;
+              }
+            }
+          }
+
+          await new Promise(r => setTimeout(r, Math.max(1500, (targetDuration / 2) * 1000)));
+        } catch (err) {
+          if (sessionId !== activeSessionId) return;
+          npTitle.textContent = `${name} — Riconnessione flusso...`;
+          await new Promise(r => setTimeout(r, 2000));
+        }
+      }
     }
 
     function toggleFullscreenCanvas() {
@@ -224,7 +382,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       updateFilterButtons();
-      startCanvasRenderer();
+      startCanvasFrameLoop();
 
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
@@ -478,7 +636,8 @@
 
     function playChannel(name, url) {
       stopAll(false);
-      userPaused = false;
+      initWebAudio();
+
       ytFrame.classList.add('hidden');
       canvasEl.classList.remove('hidden');
 
@@ -486,51 +645,15 @@
       currentStreamName = name;
       localStorage.setItem('dp_last_url', url);
       localStorage.setItem('dp_last_name', name);
-      npTitle.textContent = `Caricamento: ${name}...`;
+      npTitle.textContent = `Avvio decoder WebAssembly: ${name}...`;
       renderChannels();
 
-      const streamUrl = url.startsWith('http://')
-        ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
-        : url;
+      activeSessionId++;
+      frameQueue = [];
+      h264Decoder = initH264Decoder();
 
-      const isNativeHLS = videoEl.canPlayType('application/vnd.apple.mpegurl') !== '';
-
-      videoEl.onerror = () => {
-        npTitle.textContent = `${name} — Errore o formato non supportato`;
-      };
-
-      videoEl.onplaying = () => {
-        npTitle.textContent = name;
-      };
-
-      if (isNativeHLS) {
-        videoEl.src = streamUrl;
-        videoEl.load();
-        videoEl.play().catch(() => {
-          npTitle.textContent = `${name} — Tocca il riquadro per avviare`;
-        });
-        return;
-      }
-
-      if (Hls.isSupported() && !url.endsWith('.mp4')) {
-        hls = new Hls({
-          maxBufferLength: 12,
-          maxMaxBufferLength: 24,
-          enableWorker: true,
-          lowLatencyMode: false
-        });
-        hls.loadSource(streamUrl);
-        hls.attachMedia(videoEl);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
-        hls.on(Hls.Events.ERROR, (event, data) => {
-          if (data.fatal) {
-            npTitle.textContent = `${name} — Errore flusso (${data.details})`;
-          }
-        });
-      } else {
-        videoEl.src = streamUrl;
-        videoEl.play().catch(() => {});
-      }
+      const proxyM3u8 = `/api/proxy?type=stream&url=${encodeURIComponent(url)}`;
+      runHlsCanvasEngine(proxyM3u8, name, activeSessionId);
     }
 
     async function searchYouTube() {
@@ -592,13 +715,9 @@
     }
 
     function stopAll(clearSaved = true) {
-      userPaused = true;
-      if (hls) { hls.destroy(); hls = null; }
-      videoEl.onerror = null;
-      videoEl.onplaying = null;
-      videoEl.pause();
-      videoEl.removeAttribute('src');
-      videoEl.load();
+      activeSessionId++;
+      frameQueue = [];
+      h264Decoder = null;
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
       ytFrame.src = '';
