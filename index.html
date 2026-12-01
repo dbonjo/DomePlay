@@ -1,4 +1,353 @@
-function playChannel(name, url) {
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DomePlay</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #0c0d10;
+      --card: #16181f;
+      --card-hover: #21242e;
+      --accent: #3b82f6;
+      --accent-green: #22c55e;
+      --accent-red: #ef4444;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #272a35;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 12px; max-width: 1100px; margin: 0 auto; }
+
+    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .brand { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+    .brand span { color: var(--accent); }
+    .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, .file-label {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      padding: 10px 14px; border-radius: 10px; font-size: 0.98rem; font-weight: 600;
+      cursor: pointer; transition: background 0.15s, border-color 0.15s; min-height: 46px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    button:active, button:hover, .file-label:hover { background: var(--card-hover); }
+    button.active, .file-label.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
+    button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+    .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    input[type="text"], input[type="url"] {
+      flex: 1; min-width: 200px; background: var(--card); color: var(--text);
+      border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px;
+      font-size: 1rem; min-height: 46px; outline: none;
+    }
+    input:focus { border-color: var(--accent); }
+
+    .player-wrap {
+      position: relative; width: 100%; background: #000; border-radius: 12px;
+      overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
+      aspect-ratio: 16 / 9; max-height: 54vh;
+    }
+    video, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+    .now-playing {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--card); padding: 8px 14px; border-radius: 10px; margin-bottom: 12px;
+      border: 1px solid var(--border); font-size: 0.9rem;
+    }
+    .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-green); margin-right: 8px; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .ch-btn {
+      text-align: left; display: flex; flex-direction: column; justify-content: center;
+      align-items: flex-start; padding: 12px 14px; min-height: 62px;
+    }
+    .ch-btn.playing { border-color: var(--accent-green); background: #132a1c; }
+    .ch-name { font-size: 0.96rem; font-weight: 700; line-height: 1.25; word-break: break-word; }
+    .ch-tag { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .badge-sd { color: #38bdf8; font-weight: 700; }
+
+    .yt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .yt-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
+      text-align: left; padding: 0; min-height: auto;
+    }
+    .yt-card:hover { border-color: var(--accent); background: var(--card-hover); }
+    .yt-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+    .yt-info { padding: 10px; width: 100%; }
+    .yt-title { font-size: 0.9rem; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .yt-author { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    .hidden { display: none !important; }
+    .box-panel { background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 12px; }
+    .box-panel h3 { margin-bottom: 6px; font-size: 1.05rem; }
+    .box-panel p { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; line-height: 1.4; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .empty-msg { color: var(--muted); text-align: center; padding: 24px 12px; font-size: 0.95rem; grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">▶ <span>Dome</span>Play</div>
+    <div class="nav-btns">
+      <button id="tab-tv" class="active" onclick="switchTab('tv')">📺 TV Live</button>
+      <button id="tab-yt" onclick="switchTab('yt')">🎬 YouTube</button>
+      <button id="tab-cfg" onclick="switchTab('cfg')">⚙️ Lista M3U</button>
+      <button class="wa-btn" onclick="openWhatsApp()">💬 WhatsApp</button>
+    </div>
+  </header>
+
+  <!-- 1. BARRA RICERCA TV -->
+  <div id="bar-tv" class="top-search-bar">
+    <input type="text" id="search-input" placeholder="Cerca canale TV (es. Rai, Canale 5, Sport)..." oninput="renderChannels()" />
+    <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
+    <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
+  </div>
+
+  <!-- 2. BARRA RICERCA YOUTUBE -->
+  <div id="bar-yt" class="top-search-bar hidden">
+    <input type="text" id="yt-query" placeholder="Cerca video su YouTube o incolla link..." onkeydown="if(event.key==='Enter') searchYouTube()" />
+    <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
+  </div>
+
+  <!-- 3. RIQUADRO DI RIPRODUZIONE -->
+  <div id="player-container" class="player-wrap">
+    <video id="tv-video" controls playsinline webkit-playsinline autoplay></video>
+    <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  </div>
+
+  <div class="now-playing">
+    <div><span class="status-dot"></span><strong id="np-title">Pronto</strong></div>
+    <button style="padding: 6px 12px; min-height: 36px; font-size: 0.85rem;" onclick="stopAll()">⏹ Stop</button>
+  </div>
+
+  <!-- LISTA CANALI TV -->
+  <section id="sec-tv">
+    <div id="channel-grid" class="grid"></div>
+  </section>
+
+  <!-- RISULTATI RICERCA YOUTUBE -->
+  <section id="sec-yt" class="hidden">
+    <div id="yt-results" class="yt-grid">
+      <div class="empty-msg">Digita cosa vuoi vedere nella barra qui sopra e premi <strong>🔍 Cerca</strong>.</div>
+    </div>
+  </section>
+
+  <!-- GESTIONE FILE / LINK M3U -->
+  <section id="sec-cfg" class="hidden">
+    <div class="box-panel">
+      <h3>1. Carica il tuo file .m3u dal dispositivo</h3>
+      <p>Seleziona il file <code>.m3u</code> o <code>.m3u8</code> salvato sul tuo PC o telefono.</p>
+      <div class="row">
+        <label class="file-label active">
+          📂 Scegli file .m3u
+          <input type="file" id="m3u-file" accept=".m3u,.m3u8,text/plain" class="hidden" onchange="loadM3UFile(event)" />
+        </label>
+        <span id="file-status" style="color: var(--muted); font-size: 0.9rem;"></span>
+      </div>
+    </div>
+
+    <div class="box-panel">
+      <h3>2. Oppure collega un URL M3U</h3>
+      <p>Incolla l'indirizzo web della tua lista M3U (scaricato tramite il tuo server Vercel senza blocchi CORS).</p>
+      <div class="row" style="margin-bottom: 10px;">
+        <input type="url" id="m3u-url" placeholder="http:// o https://..." />
+        <button class="active" onclick="saveAndLoadM3U()">Carica URL</button>
+      </div>
+      <div class="row">
+        <button onclick="clearM3U()" style="border-color: var(--accent-red); color: #fca5a5;">Cancella lista salvata</button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    let allChannels = [];
+    let onlySD = localStorage.getItem('dp_only_sd') === '1';
+    let onlyFav = false;
+    let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
+    let currentStreamUrl = localStorage.getItem('dp_last_url') || '';
+    let currentStreamName = localStorage.getItem('dp_last_name') || '';
+    let hls = null;
+
+    const videoEl = document.getElementById('tv-video');
+    const ytFrame = document.getElementById('yt-frame');
+    const npTitle = document.getElementById('np-title');
+
+    window.addEventListener('DOMContentLoaded', () => {
+      updateFilterButtons();
+      const cachedRaw = localStorage.getItem('dp_m3u_content');
+      const savedUrl = localStorage.getItem('dp_m3u_url');
+
+      if (cachedRaw) {
+        allChannels = parseM3U(cachedRaw);
+        document.getElementById('file-status').textContent = `Lista locale attiva (${allChannels.length} canali)`;
+        renderChannels();
+      } else if (savedUrl) {
+        document.getElementById('m3u-url').value = savedUrl;
+        fetchM3U(savedUrl, false);
+      } else {
+        document.getElementById('channel-grid').innerHTML =
+          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per inserire il tuo file o link.</div>';
+      }
+    });
+
+    function switchTab(tab) {
+      ['tv', 'yt', 'cfg'].forEach(t => {
+        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      });
+      document.getElementById('bar-tv').classList.toggle('hidden', tab !== 'tv');
+      document.getElementById('bar-yt').classList.toggle('hidden', tab !== 'yt');
+    }
+
+    function openWhatsApp() {
+      window.open('https://web.whatsapp.com', '_blank', 'noopener');
+    }
+
+    function toggleSD() {
+      onlySD = !onlySD;
+      localStorage.setItem('dp_only_sd', onlySD ? '1' : '0');
+      updateFilterButtons();
+      renderChannels();
+    }
+
+    function toggleFavFilter() {
+      onlyFav = !onlyFav;
+      updateFilterButtons();
+      renderChannels();
+    }
+
+    function updateFilterButtons() {
+      const btnSd = document.getElementById('btn-sd');
+      btnSd.textContent = onlySD ? 'Solo SD: ON' : 'Solo SD: OFF';
+      btnSd.classList.toggle('sd-on', onlySD);
+
+      const btnFav = document.getElementById('btn-fav');
+      btnFav.textContent = onlyFav ? '★ Preferiti: ON' : '★ Preferiti: OFF';
+      btnFav.classList.toggle('active', onlyFav);
+    }
+
+    function toggleFavorite(e, url) {
+      e.stopPropagation();
+      if (favorites.includes(url)) {
+        favorites = favorites.filter(f => f !== url);
+      } else {
+        favorites.push(url);
+      }
+      localStorage.setItem('dp_favs', JSON.stringify(favorites));
+      renderChannels();
+    }
+
+    function loadM3UFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const content = e.target.result;
+        allChannels = parseM3U(content);
+        try {
+          localStorage.setItem('dp_m3u_content', content);
+          localStorage.removeItem('dp_m3u_url');
+        } catch (err) {}
+        document.getElementById('file-status').textContent = `Caricato: ${file.name} (${allChannels.length} canali)`;
+        renderChannels();
+        switchTab('tv');
+      };
+      reader.readAsText(file);
+    }
+
+    async function saveAndLoadM3U() {
+      const url = document.getElementById('m3u-url').value.trim();
+      if (!url) return alert('Inserisci un link M3U valido.');
+      localStorage.setItem('dp_m3u_url', url);
+      localStorage.removeItem('dp_m3u_content');
+      await fetchM3U(url, false);
+      switchTab('tv');
+    }
+
+    function clearM3U() {
+      localStorage.removeItem('dp_m3u_url');
+      localStorage.removeItem('dp_m3u_content');
+      localStorage.removeItem('dp_last_url');
+      localStorage.removeItem('dp_last_name');
+      allChannels = [];
+      document.getElementById('m3u-url').value = '';
+      document.getElementById('file-status').textContent = '';
+      renderChannels();
+    }
+
+    async function fetchM3U(url, autoResume) {
+      const grid = document.getElementById('channel-grid');
+      grid.innerHTML = '<div class="empty-msg">Caricamento canali in corso...</div>';
+      try {
+        let res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
+        if (!res.ok) res = await fetch(url);
+        if (!res.ok) throw new Error('Errore HTTP ' + res.status);
+        const text = await res.text();
+        allChannels = parseM3U(text);
+        try { localStorage.setItem('dp_m3u_content', text); } catch (e) {}
+        renderChannels();
+        if (autoResume && currentStreamUrl) playChannel(currentStreamName, currentStreamUrl);
+      } catch (err) {
+        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo oppure carica il file direttamente da <strong>⚙️ Lista M3U</strong>.</div>';
+      }
+    }
+
+    function parseM3U(content) {
+      const lines = content.split(/\r?\n/);
+      const list = [];
+      let currentName = '';
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line.startsWith('#EXTINF:')) {
+          const commaIdx = line.lastIndexOf(',');
+          currentName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : 'Canale';
+        } else if (line && !line.startsWith('#')) {
+          list.push({ name: currentName || 'Canale ' + (list.length + 1), url: line });
+          currentName = '';
+        }
+      }
+      return list;
+    }
+
+    function renderChannels() {
+      const grid = document.getElementById('channel-grid');
+      const query = document.getElementById('search-input').value.toLowerCase().trim();
+
+      const filtered = allChannels.filter(ch => {
+        const nameLower = ch.name.toLowerCase();
+        if (query && !nameLower.includes(query)) return false;
+        if (onlySD && !/\bsd\b/i.test(ch.name)) return false;
+        if (onlyFav && !favorites.includes(ch.url)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty-msg">Nessun canale trovato.</div>';
+        return;
+      }
+
+      const slice = filtered.slice(0, 120);
+      grid.innerHTML = '';
+      slice.forEach(ch => {
+        const btn = document.createElement('button');
+        btn.className = 'ch-btn' + (ch.url === currentStreamUrl ? ' playing' : '');
+        const isSD = /\bsd\b/i.test(ch.name);
+        const isFav = favorites.includes(ch.url);
+        btn.innerHTML = `
+          <div class="ch-name">${escapeHtml(ch.name)}</div>
+          <div class="ch-tag">
+            ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
+            <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
+          </div>
+        `;
+        btn.onclick = () => playChannel(ch.name, ch.url);
+        grid.appendChild(btn);
+      });
+    }
+
+    function playChannel(name, url) {
       stopAll(false);
       ytFrame.classList.add('hidden');
       videoEl.classList.remove('hidden');
@@ -10,7 +359,6 @@ function playChannel(name, url) {
       npTitle.textContent = `Caricamento: ${name}...`;
       renderChannels();
 
-      // Se il flusso è http:// non sicuro, fallo passare dal proxy HTTPS di Vercel
       const streamUrl = url.startsWith('http://')
         ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
         : url;
@@ -25,7 +373,6 @@ function playChannel(name, url) {
         npTitle.textContent = name;
       };
 
-      // Su iPhone/Safari usa il player HLS nativo
       if (isNativeHLS) {
         videoEl.src = streamUrl;
         videoEl.load();
@@ -35,7 +382,6 @@ function playChannel(name, url) {
         return;
       }
 
-      // Su PC, Android e Tesla (Chromium) usa hls.js
       if (Hls.isSupported() && !url.endsWith('.mp4')) {
         hls = new Hls({
           maxBufferLength: 12,
@@ -56,3 +402,84 @@ function playChannel(name, url) {
         videoEl.play().catch(() => {});
       }
     }
+
+    async function searchYouTube() {
+      const raw = document.getElementById('yt-query').value.trim();
+      if (!raw) return;
+
+      const directId = extractYouTubeId(raw);
+      if (directId) {
+        playYouTubeVideo(directId, 'Video YouTube');
+        return;
+      }
+
+      const resultsBox = document.getElementById('yt-results');
+      resultsBox.innerHTML = '<div class="empty-msg">Ricerca su YouTube in corso...</div>';
+
+      try {
+        const res = await fetch(`/api/proxy?type=yt&q=${encodeURIComponent(raw)}`);
+        if (!res.ok) throw new Error('Errore ricerca');
+        const data = await res.json();
+        const items = data.items || [];
+
+        if (!items.length) {
+          resultsBox.innerHTML = '<div class="empty-msg">Nessun video trovato per questa ricerca.</div>';
+          return;
+        }
+
+        resultsBox.innerHTML = '';
+        items.forEach(item => {
+          const card = document.createElement('button');
+          card.className = 'yt-card';
+          card.innerHTML = `
+            <img class="yt-thumb" src="${item.thumb}" loading="lazy" alt="" />
+            <div class="yt-info">
+              <div class="yt-title">${escapeHtml(item.title)}</div>
+              <div class="yt-author">${escapeHtml(item.author)}</div>
+            </div>
+          `;
+          card.onclick = () => playYouTubeVideo(item.id, item.title);
+          resultsBox.appendChild(card);
+        });
+      } catch (e) {
+        resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova tra qualche secondo oppure incolla il link diretto del video.</div>';
+      }
+    }
+
+    function playYouTubeVideo(id, title) {
+      stopAll(true);
+      videoEl.classList.add('hidden');
+      ytFrame.classList.remove('hidden');
+      ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
+      npTitle.textContent = title;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function extractYouTubeId(input) {
+      if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return input;
+      const match = input.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|watch\?v=)([a-zA-Z0-9_-]{11})/);
+      return match ? match[1] : null;
+    }
+
+    function stopAll(clearSaved = true) {
+      if (hls) { hls.destroy(); hls = null; }
+      videoEl.onerror = null;
+      videoEl.onplaying = null;
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
+      ytFrame.src = '';
+      if (clearSaved) {
+        currentStreamUrl = '';
+        localStorage.removeItem('dp_last_url');
+        npTitle.textContent = 'Riproduzione fermata';
+        renderChannels();
+      }
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
