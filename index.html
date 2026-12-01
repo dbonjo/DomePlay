@@ -21,7 +21,7 @@
     body { background: var(--bg); color: var(--text); padding: 12px; max-width: 1150px; margin: 0 auto; }
 
     header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-    .brand { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+    .brand { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
     .brand span { color: var(--accent); }
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     button, .file-label {
@@ -35,7 +35,7 @@
     button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
     button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
-    .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .top-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     input[type="text"], input[type="url"], input[type="password"] {
       flex: 1; min-width: 180px; background: var(--card); color: var(--text);
       border: 1px solid var(--border); padding: 10px 14px; border-radius: 12px;
@@ -111,13 +111,13 @@
     </div>
   </header>
 
-  <div id="bar-tv" class="top-search-bar">
+  <div id="bar-tv" class="top-bar">
     <input type="text" id="search-input" placeholder="Cerca canale o film..." oninput="renderChannels()" />
     <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
     <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
   </div>
 
-  <div id="bar-yt" class="top-search-bar hidden">
+  <div id="bar-yt" class="top-bar hidden">
     <input type="text" id="yt-query" placeholder="Cerca video su YouTube o incolla link..." onkeydown="if(event.key==='Enter') searchYouTube()" />
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
   </div>
@@ -146,7 +146,7 @@
   <section id="sec-cfg" class="hidden">
     <div class="box-panel">
       <h3>1. Sblocca la tua lista privata con PIN</h3>
-      <p>Inserisci il tuo PIN per caricare automaticamente la lista salvata sul server Vercel.</p>
+      <p>Inserisci il tuo PIN per caricare automaticamente la lista salvata sul server Vercel (nascosta agli altri utenti).</p>
       <div class="row">
         <input type="password" id="pin-input" placeholder="Inserisci PIN..." inputmode="numeric" />
         <button class="active" onclick="unlockWithPin()">🔓 Sblocca Lista</button>
@@ -186,8 +186,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       updateFilterButtons();
 
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlPin = urlParams.get('pin');
+      const urlPin = new URLSearchParams(window.location.search).get('pin');
       if (urlPin) localStorage.setItem('dp_pin', urlPin);
 
       const savedPin = localStorage.getItem('dp_pin');
@@ -424,7 +423,7 @@
       });
     }
 
-    function playChannel(name, url) {
+    function playChannel(name, url, forceDirect = false) {
       stopAll(false);
       ytFrame.classList.add('hidden');
       videoEl.classList.remove('hidden');
@@ -433,7 +432,8 @@
       npTitle.textContent = `Caricamento: ${name}...`;
       renderChannels();
 
-      const streamUrl = url.startsWith('http://')
+      const useProxy = !forceDirect && url.startsWith('http://');
+      const streamUrl = useProxy
         ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
         : url;
 
@@ -441,12 +441,34 @@
       videoEl.onerror = () => { npTitle.textContent = `${name} — Errore flusso`; };
 
       if (Hls.isSupported() && !url.endsWith('.mp4')) {
-        hls = new Hls({ maxBufferLength: 10, maxMaxBufferLength: 20 });
+        hls = new Hls({
+          maxBufferLength: 25,
+          maxMaxBufferLength: 50,
+          manifestLoadingTimeOut: 15000,
+          fragLoadingTimeOut: 20000,
+          fragLoadingMaxRetry: 6,
+          levelLoadingMaxRetry: 6,
+          startFragPrefetch: true
+        });
         hls.loadSource(streamUrl);
         hls.attachMedia(videoEl);
         hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
         hls.on(Hls.Events.ERROR, (event, data) => {
-          if (data.fatal) npTitle.textContent = `${name} — Errore (${data.details})`;
+          if (data.fatal) {
+            if (useProxy && data.details === 'manifestLoadError') {
+              playChannel(name, url, true);
+              return;
+            }
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              npTitle.textContent = `${name} — Riconnessione...`;
+              hls.startLoad();
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              const code = data.response && data.response.code ? ` HTTP ${data.response.code}` : '';
+              npTitle.textContent = `${name} — Errore (${data.details}${code})`;
+            }
+          }
         });
       } else {
         videoEl.src = streamUrl;
