@@ -20,7 +20,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 12px; max-width: 1100px; margin: 0 auto; }
 
-    /* Header & Navigazione */
     header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
     .brand { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
     .brand span { color: var(--accent); }
@@ -36,7 +35,6 @@
     button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
     button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
-    /* Barra di ricerca posizionata SUBITO DOPO i pulsanti e PRIMA del player */
     .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     input[type="text"], input[type="url"] {
       flex: 1; min-width: 200px; background: var(--card); color: var(--text);
@@ -45,7 +43,6 @@
     }
     input:focus { border-color: var(--accent); }
 
-    /* Player Video */
     .player-wrap {
       position: relative; width: 100%; background: #000; border-radius: 12px;
       overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
@@ -59,7 +56,6 @@
     }
     .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-green); margin-right: 8px; }
 
-    /* Griglia Canali TV & Risultati YouTube */
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
     .ch-btn {
       text-align: left; display: flex; flex-direction: column; justify-content: center;
@@ -70,7 +66,6 @@
     .ch-tag { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
     .badge-sd { color: #38bdf8; font-weight: 700; }
 
-    /* Card Risultati YouTube */
     .yt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
     .yt-card {
       background: var(--card); border: 1px solid var(--border); border-radius: 10px;
@@ -83,7 +78,6 @@
     .yt-title { font-size: 0.9rem; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .yt-author { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
 
-    /* Pannelli & Utility */
     .hidden { display: none !important; }
     .box-panel { background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 12px; }
     .box-panel h3 { margin-bottom: 6px; font-size: 1.05rem; }
@@ -104,14 +98,14 @@
     </div>
   </header>
 
-  <!-- 1. BARRA DI RICERCA TV (Subito sotto i pulsanti e prima del player) -->
+  <!-- 1. BARRA RICERCA TV -->
   <div id="bar-tv" class="top-search-bar">
     <input type="text" id="search-input" placeholder="Cerca canale TV (es. Rai, Canale 5, Sport)..." oninput="renderChannels()" />
     <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
     <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
   </div>
 
-  <!-- 2. BARRA DI RICERCA YOUTUBE (Subito sotto i pulsanti e prima del player) -->
+  <!-- 2. BARRA RICERCA YOUTUBE -->
   <div id="bar-yt" class="top-search-bar hidden">
     <input type="text" id="yt-query" placeholder="Cerca video su YouTube o incolla link..." onkeydown="if(event.key==='Enter') searchYouTube()" />
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
@@ -144,7 +138,7 @@
   <section id="sec-cfg" class="hidden">
     <div class="box-panel">
       <h3>1. Carica il tuo file .m3u dal dispositivo</h3>
-      <p>Seleziona il file <code>.m3u</code> o <code>.m3u8</code> salvato sul tuo PC, telefono o chiavetta. I canali restano memorizzati localmente nel browser.</p>
+      <p>Seleziona il file <code>.m3u</code> o <code>.m3u8</code> salvato sul tuo PC o telefono.</p>
       <div class="row">
         <label class="file-label active">
           📂 Scegli file .m3u
@@ -156,9 +150,9 @@
 
     <div class="box-panel">
       <h3>2. Oppure collega un URL M3U</h3>
-      <p>Incolla l'indirizzo web della tua lista M3U (salvato solo in locale).</p>
+      <p>Incolla l'indirizzo web della tua lista M3U (scaricato tramite il tuo server Vercel senza blocchi CORS).</p>
       <div class="row" style="margin-bottom: 10px;">
-        <input type="url" id="m3u-url" placeholder="https://..." />
+        <input type="url" id="m3u-url" placeholder="http:// o https://..." />
         <button class="active" onclick="saveAndLoadM3U()">Carica URL</button>
       </div>
       <div class="row">
@@ -182,8 +176,6 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       updateFilterButtons();
-
-      // Ripristina canali caricati da file locale se presenti
       const cachedRaw = localStorage.getItem('dp_m3u_content');
       const savedUrl = localStorage.getItem('dp_m3u_url');
 
@@ -197,7 +189,7 @@
         fetchM3U(savedUrl, true);
       } else {
         document.getElementById('channel-grid').innerHTML =
-          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per inserire il tuo file <code>.m3u</code>.</div>';
+          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per inserire il tuo file o link.</div>';
       }
     });
 
@@ -248,7 +240,6 @@
       renderChannels();
     }
 
-    // Caricamento diretto da file .m3u selezionato dall'utente
     function loadM3UFile(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -259,9 +250,7 @@
         try {
           localStorage.setItem('dp_m3u_content', content);
           localStorage.removeItem('dp_m3u_url');
-        } catch (err) {
-          // Se il file supera ~4.5 MB, rimane comunque attivo in sessione
-        }
+        } catch (err) {}
         document.getElementById('file-status').textContent = `Caricato: ${file.name} (${allChannels.length} canali)`;
         renderChannels();
         switchTab('tv');
@@ -293,16 +282,21 @@
       const grid = document.getElementById('channel-grid');
       grid.innerHTML = '<div class="empty-msg">Caricamento canali in corso...</div>';
       try {
-        const res = await fetch(url);
+        // Prova prima tramite il proxy server Vercel (supera blocchi HTTP/CORS)
+        let res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
+        if (!res.ok) {
+          res = await fetch(url);
+        }
         if (!res.ok) throw new Error('Errore HTTP ' + res.status);
         const text = await res.text();
         allChannels = parseM3U(text);
+        try { localStorage.setItem('dp_m3u_content', text); } catch (e) {}
         renderChannels();
         if (autoResume && currentStreamUrl) {
           playChannel(currentStreamName, currentStreamUrl);
         }
       } catch (err) {
-        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare da URL (blocco HTTP/CORS). Usa l\'opzione <strong>📂 Scegli file .m3u</strong> in <strong>⚙️ Lista M3U</strong>.</div>';
+        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo oppure carica il file direttamente da <strong>⚙️ Lista M3U</strong>.</div>';
       }
     }
 
@@ -387,12 +381,10 @@
       }
     }
 
-    // Ricerca diretta YouTube con elenco risultati cliccabili
     async function searchYouTube() {
       const raw = document.getElementById('yt-query').value.trim();
       if (!raw) return;
 
-      // Se l'utente incolla direttamente un link YouTube, avvia subito
       const directId = extractYouTubeId(raw);
       if (directId) {
         playYouTubeVideo(directId, 'Video YouTube');
@@ -400,49 +392,36 @@
       }
 
       const resultsBox = document.getElementById('yt-results');
-      resultsBox.innerHTML = '<div class="empty-msg">Ricerca video in corso...</div>';
+      resultsBox.innerHTML = '<div class="empty-msg">Ricerca su YouTube in corso...</div>';
 
-      // Endpoint pubblici Piped per ottenere risultati YouTube leggeri senza API key
-      const instances = [
-        'https://pipedapi.kavin.rocks',
-        'https://pipedapi.tokhmi.xyz',
-        'https://api.piped.projectsegfau.lt'
-      ];
+      try {
+        const res = await fetch(`/api/proxy?type=yt&q=${encodeURIComponent(raw)}`);
+        if (!res.ok) throw new Error('Errore ricerca');
+        const data = await res.json();
+        const items = data.items || [];
 
-      let items = null;
-      for (const base of instances) {
-        try {
-          const res = await fetch(`${base}/search?q=${encodeURIComponent(raw)}&filter=videos`);
-          if (!res.ok) continue;
-          const data = await res.json();
-          if (data && Array.isArray(data.items) && data.items.length > 0) {
-            items = data.items;
-            break;
-          }
-        } catch (e) { /* prova istanza successiva */ }
+        if (!items.length) {
+          resultsBox.innerHTML = '<div class="empty-msg">Nessun video trovato per questa ricerca.</div>';
+          return;
+        }
+
+        resultsBox.innerHTML = '';
+        items.forEach(item => {
+          const card = document.createElement('button');
+          card.className = 'yt-card';
+          card.innerHTML = `
+            <img class="yt-thumb" src="${item.thumb}" loading="lazy" alt="" />
+            <div class="yt-info">
+              <div class="yt-title">${escapeHtml(item.title)}</div>
+              <div class="yt-author">${escapeHtml(item.author)}</div>
+            </div>
+          `;
+          card.onclick = () => playYouTubeVideo(item.id, item.title);
+          resultsBox.appendChild(card);
+        });
+      } catch (e) {
+        resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova tra qualche secondo oppure incolla il link diretto del video.</div>';
       }
-
-      if (!items) {
-        resultsBox.innerHTML = '<div class="empty-msg">Ricerca temporaneamente non raggiungibile. Puoi comunque incollare direttamente il link di un video YouTube nella barra qui sopra.</div>';
-        return;
-      }
-
-      resultsBox.innerHTML = '';
-      items.slice(0, 16).forEach(item => {
-        const vidId = extractYouTubeId(item.url || '');
-        if (!vidId) return;
-        const card = document.createElement('button');
-        card.className = 'yt-card';
-        card.innerHTML = `
-          <img class="yt-thumb" src="${item.thumbnail || `https://i.ytimg.com/vi/${vidId}/mqdefault.jpg`}" loading="lazy" alt="" />
-          <div class="yt-info">
-            <div class="yt-title">${escapeHtml(item.title || 'Video')}</div>
-            <div class="yt-author">${escapeHtml(item.uploaderName || '')}</div>
-          </div>
-        `;
-        card.onclick = () => playYouTubeVideo(vidId, item.title || 'Video YouTube');
-        resultsBox.appendChild(card);
-      });
     }
 
     function playYouTubeVideo(id, title) {
