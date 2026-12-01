@@ -27,7 +27,7 @@
     button, .file-label {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
       padding: 10px 14px; border-radius: 10px; font-size: 0.98rem; font-weight: 600;
-      cursor: pointer; transition: background 0.15s, border-color 0.15s; min-height: 46px;
+      cursor: pointer; min-height: 46px;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     button:active, button:hover, .file-label:hover { background: var(--card-hover); }
@@ -36,8 +36,8 @@
     button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
     .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-    input[type="text"], input[type="url"] {
-      flex: 1; min-width: 200px; background: var(--card); color: var(--text);
+    input[type="text"], input[type="url"], input[type="password"] {
+      flex: 1; min-width: 180px; background: var(--card); color: var(--text);
       border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px;
       font-size: 1rem; min-height: 46px; outline: none;
     }
@@ -48,7 +48,7 @@
       overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
       aspect-ratio: 16 / 9; max-height: 54vh;
     }
-    video, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
+    video, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
     .now-playing {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
       background: var(--card); padding: 8px 14px; border-radius: 10px; margin-bottom: 12px;
@@ -56,14 +56,24 @@
     }
     .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-green); margin-right: 8px; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+    .cat-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+    }
+    .cat-btn {
+      white-space: nowrap; flex-shrink: 0; padding: 10px 16px; min-height: 46px;
+      font-size: 0.95rem; border-radius: 22px; background: var(--card);
+    }
+    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
     .ch-btn {
       text-align: left; display: flex; flex-direction: column; justify-content: center;
-      align-items: flex-start; padding: 12px 14px; min-height: 62px;
+      align-items: flex-start; padding: 14px 16px; min-height: 74px;
     }
-    .ch-btn.playing { border-color: var(--accent-green); background: #132a1c; }
-    .ch-name { font-size: 0.96rem; font-weight: 700; line-height: 1.25; word-break: break-word; }
-    .ch-tag { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+    .ch-btn.playing { border-color: var(--accent-green); background: #132a1c; border-width: 2px; }
+    .ch-name { font-size: 1.02rem; font-weight: 700; line-height: 1.25; word-break: break-word; }
+    .ch-tag { font-size: 0.8rem; color: var(--muted); margin-top: 5px; }
     .badge-sd { color: #38bdf8; font-weight: 700; }
 
     .yt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
@@ -98,20 +108,17 @@
     </div>
   </header>
 
-  <!-- 1. BARRA RICERCA TV -->
   <div id="bar-tv" class="top-search-bar">
     <input type="text" id="search-input" placeholder="Cerca canale TV (es. Rai, Canale 5, Sport)..." oninput="renderChannels()" />
     <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
     <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
   </div>
 
-  <!-- 2. BARRA RICERCA YOUTUBE -->
   <div id="bar-yt" class="top-search-bar hidden">
     <input type="text" id="yt-query" placeholder="Cerca video su YouTube o incolla link..." onkeydown="if(event.key==='Enter') searchYouTube()" />
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
   </div>
 
-  <!-- 3. RIQUADRO DI RIPRODUZIONE -->
   <div id="player-container" class="player-wrap">
     <video id="tv-video" controls playsinline webkit-playsinline autoplay></video>
     <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
@@ -122,40 +129,39 @@
     <button style="padding: 6px 12px; min-height: 36px; font-size: 0.85rem;" onclick="stopAll()">⏹ Stop</button>
   </div>
 
-  <!-- LISTA CANALI TV -->
   <section id="sec-tv">
+    <div id="cat-strip" class="cat-strip"></div>
     <div id="channel-grid" class="grid"></div>
   </section>
 
-  <!-- RISULTATI RICERCA YOUTUBE -->
   <section id="sec-yt" class="hidden">
     <div id="yt-results" class="yt-grid">
       <div class="empty-msg">Digita cosa vuoi vedere nella barra qui sopra e premi <strong>🔍 Cerca</strong>.</div>
     </div>
   </section>
 
-  <!-- GESTIONE FILE / LINK M3U -->
   <section id="sec-cfg" class="hidden">
     <div class="box-panel">
-      <h3>1. Carica il tuo file .m3u dal dispositivo</h3>
-      <p>Seleziona il file <code>.m3u</code> o <code>.m3u8</code> salvato sul tuo PC o telefono.</p>
+      <h3>1. Sblocca la lista privata con PIN</h3>
+      <p>Inserisci il tuo PIN per caricare automaticamente la lista configurata su Vercel.</p>
       <div class="row">
-        <label class="file-label active">
-          📂 Scegli file .m3u
-          <input type="file" id="m3u-file" accept=".m3u,.m3u8,text/plain" class="hidden" onchange="loadM3UFile(event)" />
-        </label>
-        <span id="file-status" style="color: var(--muted); font-size: 0.9rem;"></span>
+        <input type="password" id="pin-input" placeholder="Inserisci PIN..." inputmode="numeric" />
+        <button class="active" onclick="unlockWithPin()">🔓 Sblocca Lista</button>
       </div>
     </div>
 
     <div class="box-panel">
-      <h3>2. Oppure collega un URL M3U</h3>
-      <p>Incolla l'indirizzo web della tua lista M3U (scaricato tramite il tuo server Vercel senza blocchi CORS).</p>
+      <h3>2. Oppure collega un altro file o URL M3U</h3>
+      <p>Per caricare una lista locale o un indirizzo alternativo.</p>
       <div class="row" style="margin-bottom: 10px;">
         <input type="url" id="m3u-url" placeholder="http:// o https://..." />
         <button class="active" onclick="saveAndLoadM3U()">Carica URL</button>
       </div>
       <div class="row">
+        <label class="file-label">
+          📂 Scegli file .m3u
+          <input type="file" id="m3u-file" accept=".m3u,.m3u8,text/plain" class="hidden" onchange="loadM3UFile(event)" />
+        </label>
         <button onclick="clearM3U()" style="border-color: var(--accent-red); color: #fca5a5;">Cancella lista salvata</button>
       </div>
     </div>
@@ -163,11 +169,11 @@
 
   <script>
     let allChannels = [];
+    let selectedGroup = '';
     let onlySD = localStorage.getItem('dp_only_sd') === '1';
     let onlyFav = false;
     let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
-    let currentStreamUrl = localStorage.getItem('dp_last_url') || '';
-    let currentStreamName = localStorage.getItem('dp_last_name') || '';
+    let currentStreamUrl = '';
     let hls = null;
 
     const videoEl = document.getElementById('tv-video');
@@ -176,19 +182,25 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       updateFilterButtons();
+
+      const urlPin = new URLSearchParams(window.location.search).get('pin');
+      if (urlPin) localStorage.setItem('dp_pin', urlPin);
+
+      const savedPin = localStorage.getItem('dp_pin');
       const cachedRaw = localStorage.getItem('dp_m3u_content');
       const savedUrl = localStorage.getItem('dp_m3u_url');
 
-      if (cachedRaw) {
-        allChannels = parseM3U(cachedRaw);
-        document.getElementById('file-status').textContent = `Lista locale attiva (${allChannels.length} canali)`;
-        renderChannels();
+      if (savedPin) {
+        document.getElementById('pin-input').value = savedPin;
+        fetchProtectedM3U(savedPin);
+      } else if (cachedRaw) {
+        loadPlaylistText(cachedRaw);
       } else if (savedUrl) {
         document.getElementById('m3u-url').value = savedUrl;
-        fetchM3U(savedUrl, false);
+        fetchM3U(savedUrl);
       } else {
         document.getElementById('channel-grid').innerHTML =
-          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per inserire il tuo file o link.</div>';
+          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per sbloccare con PIN o inserire un link.</div>';
       }
     });
 
@@ -230,13 +242,60 @@
 
     function toggleFavorite(e, url) {
       e.stopPropagation();
-      if (favorites.includes(url)) {
-        favorites = favorites.filter(f => f !== url);
-      } else {
-        favorites.push(url);
-      }
+      favorites = favorites.includes(url) ? favorites.filter(f => f !== url) : [...favorites, url];
       localStorage.setItem('dp_favs', JSON.stringify(favorites));
       renderChannels();
+    }
+
+    async function unlockWithPin() {
+      const pin = document.getElementById('pin-input').value.trim();
+      if (!pin) return alert('Inserisci il PIN.');
+      localStorage.setItem('dp_pin', pin);
+      localStorage.removeItem('dp_m3u_url');
+      await fetchProtectedM3U(pin);
+      switchTab('tv');
+    }
+
+    async function fetchProtectedM3U(pin) {
+      const grid = document.getElementById('channel-grid');
+      grid.innerHTML = '<div class="empty-msg">Caricamento lista privata in corso...</div>';
+      try {
+        const res = await fetch(`/api/proxy?type=m3u&pin=${encodeURIComponent(pin)}`);
+        if (!res.ok) {
+          localStorage.removeItem('dp_pin');
+          grid.innerHTML = '<div class="empty-msg">PIN non corretto o lista non impostata su Vercel.</div>';
+          return;
+        }
+        loadPlaylistText(await res.text());
+      } catch (err) {
+        grid.innerHTML = '<div class="empty-msg">Errore di rete durante il caricamento.</div>';
+      }
+    }
+
+    function loadPlaylistText(content) {
+      allChannels = parseM3U(content);
+      selectedGroup = '';
+      renderCategoryButtons();
+      renderChannels();
+    }
+
+    function renderCategoryButtons() {
+      const strip = document.getElementById('cat-strip');
+      strip.innerHTML = '';
+      if (!allChannels.length) return;
+
+      const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
+      groups.forEach(g => {
+        const btn = document.createElement('button');
+        btn.className = 'cat-btn' + (selectedGroup === g ? ' active' : '');
+        btn.textContent = g;
+        btn.onclick = () => {
+          selectedGroup = (selectedGroup === g) ? '' : g;
+          renderCategoryButtons();
+          renderChannels();
+        };
+        strip.appendChild(btn);
+      });
     }
 
     function loadM3UFile(event) {
@@ -245,13 +304,12 @@
       const reader = new FileReader();
       reader.onload = (e) => {
         const content = e.target.result;
-        allChannels = parseM3U(content);
+        loadPlaylistText(content);
         try {
           localStorage.setItem('dp_m3u_content', content);
           localStorage.removeItem('dp_m3u_url');
+          localStorage.removeItem('dp_pin');
         } catch (err) {}
-        document.getElementById('file-status').textContent = `Caricato: ${file.name} (${allChannels.length} canali)`;
-        renderChannels();
         switchTab('tv');
       };
       reader.readAsText(file);
@@ -262,35 +320,31 @@
       if (!url) return alert('Inserisci un link M3U valido.');
       localStorage.setItem('dp_m3u_url', url);
       localStorage.removeItem('dp_m3u_content');
-      await fetchM3U(url, false);
+      localStorage.removeItem('dp_pin');
+      await fetchM3U(url);
       switchTab('tv');
     }
 
     function clearM3U() {
-      localStorage.removeItem('dp_m3u_url');
-      localStorage.removeItem('dp_m3u_content');
-      localStorage.removeItem('dp_last_url');
-      localStorage.removeItem('dp_last_name');
+      ['dp_m3u_url', 'dp_m3u_content', 'dp_pin'].forEach(k => localStorage.removeItem(k));
       allChannels = [];
+      selectedGroup = '';
       document.getElementById('m3u-url').value = '';
-      document.getElementById('file-status').textContent = '';
+      document.getElementById('pin-input').value = '';
+      renderCategoryButtons();
       renderChannels();
     }
 
-    async function fetchM3U(url, autoResume) {
+    async function fetchM3U(url) {
       const grid = document.getElementById('channel-grid');
       grid.innerHTML = '<div class="empty-msg">Caricamento canali in corso...</div>';
       try {
         let res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
         if (!res.ok) res = await fetch(url);
         if (!res.ok) throw new Error('Errore HTTP ' + res.status);
-        const text = await res.text();
-        allChannels = parseM3U(text);
-        try { localStorage.setItem('dp_m3u_content', text); } catch (e) {}
-        renderChannels();
-        if (autoResume && currentStreamUrl) playChannel(currentStreamName, currentStreamUrl);
+        loadPlaylistText(await res.text());
       } catch (err) {
-        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo oppure carica il file direttamente da <strong>⚙️ Lista M3U</strong>.</div>';
+        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo.</div>';
       }
     }
 
@@ -298,14 +352,18 @@
       const lines = content.split(/\r?\n/);
       const list = [];
       let currentName = '';
+      let currentGroup = '';
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
         if (line.startsWith('#EXTINF:')) {
           const commaIdx = line.lastIndexOf(',');
           currentName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : 'Canale';
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          currentGroup = groupMatch ? groupMatch[1].trim() : 'Altro';
         } else if (line && !line.startsWith('#')) {
-          list.push({ name: currentName || 'Canale ' + (list.length + 1), url: line });
+          list.push({ name: currentName || 'Canale ' + (list.length + 1), group: currentGroup || 'Altro', url: line });
           currentName = '';
+          currentGroup = '';
         }
       }
       return list;
@@ -315,9 +373,19 @@
       const grid = document.getElementById('channel-grid');
       const query = document.getElementById('search-input').value.toLowerCase().trim();
 
+      if (!allChannels.length) {
+        grid.innerHTML = '<div class="empty-msg">Nessuna lista attiva. Tocca <strong>⚙️ Lista M3U</strong> per sbloccare con PIN.</div>';
+        return;
+      }
+
+      if (!selectedGroup && !query && !onlyFav) {
+        grid.innerHTML = '<div class="empty-msg">Tocca una <strong>categoria</strong> qui sopra (oppure scrivi nella barra di ricerca) per vedere i canali.</div>';
+        return;
+      }
+
       const filtered = allChannels.filter(ch => {
-        const nameLower = ch.name.toLowerCase();
-        if (query && !nameLower.includes(query)) return false;
+        if (selectedGroup && ch.group !== selectedGroup) return false;
+        if (query && !ch.name.toLowerCase().includes(query)) return false;
         if (onlySD && !/\bsd\b/i.test(ch.name)) return false;
         if (onlyFav && !favorites.includes(ch.url)) return false;
         return true;
@@ -328,9 +396,8 @@
         return;
       }
 
-      const slice = filtered.slice(0, 120);
       grid.innerHTML = '';
-      slice.forEach(ch => {
+      filtered.slice(0, 120).forEach(ch => {
         const btn = document.createElement('button');
         btn.className = 'ch-btn' + (ch.url === currentStreamUrl ? ' playing' : '');
         const isSD = /\bsd\b/i.test(ch.name);
@@ -339,6 +406,7 @@
           <div class="ch-name">${escapeHtml(ch.name)}</div>
           <div class="ch-tag">
             ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
+            <span>${escapeHtml(ch.group)}</span> • 
             <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
           </div>
         `;
@@ -353,9 +421,6 @@
       videoEl.classList.remove('hidden');
 
       currentStreamUrl = url;
-      currentStreamName = name;
-      localStorage.setItem('dp_last_url', url);
-      localStorage.setItem('dp_last_name', name);
       npTitle.textContent = `Caricamento: ${name}...`;
       renderChannels();
 
@@ -363,29 +428,18 @@
         ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
         : url;
 
-      const isNativeHLS = videoEl.canPlayType('application/vnd.apple.mpegurl') !== '';
-
       videoEl.onerror = () => {
-        npTitle.textContent = `${name} — Errore o formato non supportato`;
+        npTitle.textContent = `${name} — Errore flusso`;
       };
 
       videoEl.onplaying = () => {
         npTitle.textContent = name;
       };
 
-      if (isNativeHLS) {
-        videoEl.src = streamUrl;
-        videoEl.load();
-        videoEl.play().catch(() => {
-          npTitle.textContent = `${name} — Tocca ▶ sul riquadro per avviare`;
-        });
-        return;
-      }
-
       if (Hls.isSupported() && !url.endsWith('.mp4')) {
         hls = new Hls({
-          maxBufferLength: 12,
-          maxMaxBufferLength: 24,
+          maxBufferLength: 10,
+          maxMaxBufferLength: 20,
           enableWorker: true,
           lowLatencyMode: false
         });
@@ -394,7 +448,13 @@
         hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
         hls.on(Hls.Events.ERROR, (event, data) => {
           if (data.fatal) {
-            npTitle.textContent = `${name} — Errore flusso (${data.details})`;
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+              hls.startLoad();
+            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+              hls.recoverMediaError();
+            } else {
+              npTitle.textContent = `${name} — Errore (${data.details})`;
+            }
           }
         });
       } else {
@@ -471,7 +531,6 @@
       ytFrame.src = '';
       if (clearSaved) {
         currentStreamUrl = '';
-        localStorage.removeItem('dp_last_url');
         npTitle.textContent = 'Riproduzione fermata';
         renderChannels();
       }
