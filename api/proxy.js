@@ -6,7 +6,7 @@ export default async function handler(req, res) {
   const { type, q, url } = req.query;
 
   try {
-    // 1. Ricerca diretta su YouTube lato server
+    // 1. Ricerca YouTube
     if (type === 'yt' && q) {
       const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
       const response = await fetch(ytUrl, {
@@ -42,7 +42,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ items: results });
     }
 
-    // 2. Proxy per scaricare liste M3U senza blocchi HTTP/CORS
+    // 2. Scarica lista M3U principale
     if (type === 'm3u' && url) {
       const response = await fetch(url, {
         headers: { 'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18' }
@@ -51,6 +51,38 @@ export default async function handler(req, res) {
       const text = await response.text();
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       return res.status(200).send(text);
+    }
+
+    // 3. Proxy HLS (.m3u8 e segmenti .ts) per bypassare il blocco HTTP su HTTPS
+    if (type === 'stream' && url) {
+      const response = await fetch(url, {
+        headers: { 'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18' },
+        redirect: 'follow'
+      });
+      if (!response.ok) return res.status(response.status).end();
+
+      const finalUrl = response.url || url;
+      const contentType = response.headers.get('content-type') || '';
+
+      // Se è una playlist .m3u8, riscrive tutti i link interni facendoli passare dal proxy
+      if (finalUrl.includes('.m3u8') || contentType.includes('mpegurl') || contentType.includes('x-mpegURL')) {
+        const text = await response.text();
+        const baseUrl = new URL(finalUrl);
+        const rewritten = text.split(/\r?\n/).map(line => {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#')) return line;
+          const absolute = new URL(trimmed, baseUrl).href;
+          return `/api/proxy?type=stream&url=${encodeURIComponent(absolute)}`;
+        }).join('\n');
+
+        res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+        return res.status(200).send(rewritten);
+      }
+
+      // Se è un segmento video (.ts / .aac), inoltra i byte direttamente
+      res.setHeader('Content-Type', contentType || 'video/mp2t');
+      const arrayBuffer = await response.arrayBuffer();
+      return res.status(200).send(Buffer.from(arrayBuffer));
     }
 
     return res.status(400).json({ error: 'Parametri mancanti' });
