@@ -3,7 +3,7 @@ export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
-  const { type, q, url } = req.query;
+  const { type, q, url, pin } = req.query;
 
   try {
     // 1. Ricerca YouTube
@@ -42,9 +42,18 @@ export default async function handler(req, res) {
       return res.status(200).json({ items: results });
     }
 
-    // 2. Scarica lista M3U principale
-    if (type === 'm3u' && url) {
-      const response = await fetch(url, {
+    // 2. Scarica lista M3U principale (da URL inserito manualmente oppure da variabile Vercel protetta da PIN)
+    if (type === 'm3u') {
+      let targetUrl = url;
+      if (!targetUrl) {
+        const expectedPin = process.env.APP_PIN || '';
+        if (!process.env.DEFAULT_M3U_URL || (expectedPin && pin !== expectedPin)) {
+          return res.status(401).send('PIN non valido o lista privata');
+        }
+        targetUrl = process.env.DEFAULT_M3U_URL;
+      }
+
+      const response = await fetch(targetUrl, {
         headers: { 'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18' }
       });
       if (!response.ok) return res.status(response.status).send('Errore download M3U');
@@ -64,7 +73,6 @@ export default async function handler(req, res) {
       const finalUrl = response.url || url;
       const contentType = response.headers.get('content-type') || '';
 
-      // Se è una playlist .m3u8, riscrive tutti i link interni facendoli passare dal proxy
       if (finalUrl.includes('.m3u8') || contentType.includes('mpegurl') || contentType.includes('x-mpegURL')) {
         const text = await response.text();
         const baseUrl = new URL(finalUrl);
@@ -79,7 +87,6 @@ export default async function handler(req, res) {
         return res.status(200).send(rewritten);
       }
 
-      // Se è un segmento video (.ts / .aac), inoltra i byte direttamente
       res.setHeader('Content-Type', contentType || 'video/mp2t');
       const arrayBuffer = await response.arrayBuffer();
       return res.status(200).send(Buffer.from(arrayBuffer));
