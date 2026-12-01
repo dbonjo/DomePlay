@@ -24,14 +24,12 @@
     .brand { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
     .brand span { color: var(--accent); }
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    button, .file-label, select {
+    button, .file-label {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
       padding: 10px 14px; border-radius: 10px; font-size: 0.98rem; font-weight: 600;
       cursor: pointer; transition: background 0.15s, border-color 0.15s; min-height: 46px;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
-    select { max-width: 220px; outline: none; }
-    select:focus { border-color: var(--accent); }
     button:active, button:hover, .file-label:hover { background: var(--card-hover); }
     button.active, .file-label.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
@@ -53,10 +51,23 @@
     video, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
     .now-playing {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      background: var(--card); padding: 8px 14px; border-radius: 10px; margin-bottom: 12px;
+      background: var(--card); padding: 8px 14px; border-radius: 10px; margin-bottom: 10px;
       border: 1px solid var(--border); font-size: 0.9rem;
     }
     .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-green); margin-right: 8px; }
+
+    /* Barra orizzontale scorrevole per i pulsanti categoria */
+    .cat-strip {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
+      -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+    }
+    .cat-strip::-webkit-scrollbar { height: 5px; }
+    .cat-strip::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    .cat-btn {
+      white-space: nowrap; flex-shrink: 0; padding: 8px 14px; min-height: 42px;
+      font-size: 0.9rem; border-radius: 20px; background: var(--card);
+    }
+    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
     .ch-btn {
@@ -100,12 +111,9 @@
     </div>
   </header>
 
-  <!-- 1. BARRA RICERCA TV CON MENU CATEGORIE -->
+  <!-- 1. BARRA RICERCA TV -->
   <div id="bar-tv" class="top-search-bar">
-    <select id="group-select" onchange="renderChannels()">
-      <option value="">Tutte le categorie</option>
-    </select>
-    <input type="text" id="search-input" placeholder="Cerca canale TV..." oninput="renderChannels()" />
+    <input type="text" id="search-input" placeholder="Cerca canale o film..." oninput="renderChannels()" />
     <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
     <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
   </div>
@@ -127,8 +135,9 @@
     <button style="padding: 6px 12px; min-height: 36px; font-size: 0.85rem;" onclick="stopAll()">⏹ Stop</button>
   </div>
 
-  <!-- LISTA CANALI TV -->
+  <!-- SEZIONE TV: PULSANTI CATEGORIE A SCORRIMENTO + GRIGLIA CANALI -->
   <section id="sec-tv">
+    <div id="cat-strip" class="cat-strip"></div>
     <div id="channel-grid" class="grid"></div>
   </section>
 
@@ -168,6 +177,7 @@
 
   <script>
     let allChannels = [];
+    let selectedGroup = '';
     let onlySD = localStorage.getItem('dp_only_sd') === '1';
     let onlyFav = false;
     let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
@@ -245,19 +255,27 @@
 
     function loadPlaylistText(content) {
       allChannels = parseM3U(content);
-      populateGroups();
+      selectedGroup = '';
+      renderCategoryButtons();
       renderChannels();
     }
 
-    function populateGroups() {
-      const select = document.getElementById('group-select');
+    function renderCategoryButtons() {
+      const strip = document.getElementById('cat-strip');
+      strip.innerHTML = '';
+      if (!allChannels.length) return;
+
       const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
-      select.innerHTML = `<option value="">Tutte le categorie (${allChannels.length})</option>`;
       groups.forEach(g => {
-        const opt = document.createElement('option');
-        opt.value = g;
-        opt.textContent = g;
-        select.appendChild(opt);
+        const btn = document.createElement('button');
+        btn.className = 'cat-btn' + (selectedGroup === g ? ' active' : '');
+        btn.textContent = g;
+        btn.onclick = () => {
+          selectedGroup = (selectedGroup === g) ? '' : g;
+          renderCategoryButtons();
+          renderChannels();
+        };
+        strip.appendChild(btn);
       });
     }
 
@@ -293,15 +311,16 @@
       localStorage.removeItem('dp_last_url');
       localStorage.removeItem('dp_last_name');
       allChannels = [];
+      selectedGroup = '';
       document.getElementById('m3u-url').value = '';
       document.getElementById('file-status').textContent = '';
-      populateGroups();
+      renderCategoryButtons();
       renderChannels();
     }
 
     async function fetchM3U(url, autoResume) {
       const grid = document.getElementById('channel-grid');
-      grid.innerHTML = '<div class="empty-msg">Caricamento canali in corso...</div>';
+      grid.innerHTML = '<div class="empty-msg">Caricamento lista in corso...</div>';
       try {
         let res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
         if (!res.ok) res = await fetch(url);
@@ -344,7 +363,17 @@
     function renderChannels() {
       const grid = document.getElementById('channel-grid');
       const query = document.getElementById('search-input').value.toLowerCase().trim();
-      const selectedGroup = document.getElementById('group-select').value;
+
+      if (!allChannels.length) {
+        grid.innerHTML = '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per inserire il tuo file o link.</div>';
+        return;
+      }
+
+      // Non mostra nulla finché non si sceglie una categoria, una ricerca o i preferiti
+      if (!selectedGroup && !query && !onlyFav) {
+        grid.innerHTML = '<div class="empty-msg">Tocca una <strong>categoria</strong> qui sopra (oppure scrivi nella barra di ricerca) per visualizzare i canali.</div>';
+        return;
+      }
 
       const filtered = allChannels.filter(ch => {
         if (selectedGroup && ch.group !== selectedGroup) return false;
@@ -355,11 +384,11 @@
       });
 
       if (!filtered.length) {
-        grid.innerHTML = '<div class="empty-msg">Nessun canale trovato.</div>';
+        grid.innerHTML = '<div class="empty-msg">Nessun canale trovato con questi filtri.</div>';
         return;
       }
 
-      const slice = filtered.slice(0, 120);
+      const slice = filtered.slice(0, 150);
       grid.innerHTML = '';
       slice.forEach(ch => {
         const btn = document.createElement('button');
