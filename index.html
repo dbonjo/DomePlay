@@ -43,13 +43,13 @@
     }
     input:focus { border-color: var(--accent); }
 
+    /* Riquadro 16:9 proporzionato sia in finestra che a schermo intero */
     .player-wrap {
-      position: relative; width: 100%; background: #000; border-radius: 12px;
-      overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
-      aspect-ratio: 16 / 9; max-height: 52vh; cursor: pointer;
+      position: relative; width: 100%; max-width: calc(52vh * 16 / 9); margin: 0 auto 10px auto;
+      background: #000; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+      aspect-ratio: 16 / 9; cursor: pointer;
     }
-    canvas, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
-    /* Il tag video resta nascosto e decodifica solo i fotogrammi per il canvas */
+    canvas, iframe { width: 100%; height: 100%; object-fit: contain; border: 0; display: block; background: #000; }
     #tv-video { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
 
     .now-playing {
@@ -196,7 +196,6 @@
     const ytFrame = document.getElementById('yt-frame');
     const npTitle = document.getElementById('np-title');
 
-    // Motore di disegno su Canvas (25 fps ottimizzati per Intel Atom MCU2)
     function startCanvasRenderer() {
       if (drawTimer) clearInterval(drawTimer);
       drawTimer = setInterval(() => {
@@ -205,7 +204,6 @@
         }
       }, 40);
 
-      // Watchdog anti-blocco: se il browser Tesla mette in pausa il video all'inserimento della marcia, lo riavvia subito
       if (watchdogTimer) clearInterval(watchdogTimer);
       watchdogTimer = setInterval(() => {
         if (currentStreamUrl && !userPaused && videoEl.paused && videoEl.readyState >= 2) {
