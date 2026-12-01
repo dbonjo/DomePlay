@@ -4,9 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DomePlay</title>
-  <!-- Demuxer MPEG-TS puro JS + Decoder H.264 WebAssembly (nessun tag <video>) -->
-  <script src="https://cdn.jsdelivr.net/npm/mux.js@7.0.3/dist/mux.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/mbebenita/Broadway@master/Player/Decoder.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
   <style>
     :root {
       --bg: #0c0d10;
@@ -29,7 +27,7 @@
     button, .file-label {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
       padding: 10px 16px; border-radius: 12px; font-size: 1rem; font-weight: 600;
-      cursor: pointer; transition: background 0.15s, border-color 0.15s; min-height: 48px;
+      cursor: pointer; min-height: 48px;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     button:active, button:hover, .file-label:hover { background: var(--card-hover); }
@@ -45,13 +43,12 @@
     }
     input:focus { border-color: var(--accent); }
 
-    /* Riquadro 16:9 proporzionato */
     .player-wrap {
       position: relative; width: 100%; max-width: calc(52vh * 16 / 9); margin: 0 auto 10px auto;
       background: #000; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
-      aspect-ratio: 16 / 9; cursor: pointer;
+      aspect-ratio: 16 / 9;
     }
-    canvas, iframe { width: 100%; height: 100%; object-fit: contain; border: 0; display: block; background: #000; }
+    video, iframe { width: 100%; height: 100%; object-fit: contain; border: 0; display: block; background: #000; }
 
     .now-playing {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -125,18 +122,14 @@
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
   </div>
 
-  <!-- NESSUN TAG <VIDEO>: SOLO CANVAS PURO WEBASSEMBLY -->
-  <div id="player-container" class="player-wrap" onclick="toggleFullscreenCanvas()">
-    <canvas id="tv-canvas" width="720" height="404"></canvas>
+  <div class="player-wrap">
+    <video id="tv-player" controls playsinline autoplay></video>
     <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   </div>
 
   <div class="now-playing">
-    <div><span class="status-dot"></span><strong id="np-title">Pronto (Modalità GigaPlay Canvas attiva)</strong></div>
-    <div class="row">
-      <button style="padding: 8px 12px; min-height: 40px; font-size: 0.9rem;" onclick="toggleFullscreenCanvas()">⛶ Schermo intero</button>
-      <button style="padding: 8px 14px; min-height: 40px; font-size: 0.9rem;" onclick="stopAll()">⏹ Stop</button>
-    </div>
+    <div><span class="status-dot"></span><strong id="np-title">Seleziona una categoria o un canale</strong></div>
+    <button style="padding: 8px 14px; min-height: 40px; font-size: 0.9rem;" onclick="stopAll()">⏹ Stop</button>
   </div>
 
   <section id="sec-tv">
@@ -153,7 +146,7 @@
   <section id="sec-cfg" class="hidden">
     <div class="box-panel">
       <h3>1. Sblocca la tua lista privata con PIN</h3>
-      <p>Inserisci il tuo PIN per caricare automaticamente la lista salvata sul tuo server Vercel (invisibile agli altri utenti).</p>
+      <p>Inserisci il tuo PIN per caricare automaticamente la lista salvata sul server Vercel.</p>
       <div class="row">
         <input type="password" id="pin-input" placeholder="Inserisci PIN..." inputmode="numeric" />
         <button class="active" onclick="unlockWithPin()">🔓 Sblocca Lista</button>
@@ -162,7 +155,7 @@
 
     <div class="box-panel">
       <h3>2. Oppure collega un altro URL M3U</h3>
-      <p>Per altri utenti (es. tuo cognato) o liste alternative.</p>
+      <p>Per altri utenti o liste alternative.</p>
       <div class="row" style="margin-bottom: 10px;">
         <input type="url" id="m3u-url" placeholder="http:// o https://..." />
         <button class="active" onclick="saveAndLoadM3U()">Carica URL</button>
@@ -183,206 +176,15 @@
     let onlySD = localStorage.getItem('dp_only_sd') === '1';
     let onlyFav = false;
     let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
-    let currentStreamUrl = localStorage.getItem('dp_last_url') || '';
-    let currentStreamName = localStorage.getItem('dp_last_name') || '';
+    let currentStreamUrl = '';
+    let hls = null;
 
-    const canvasEl = document.getElementById('tv-canvas');
-    const ctx = canvasEl.getContext('2d', { alpha: false });
+    const videoEl = document.getElementById('tv-player');
     const ytFrame = document.getElementById('yt-frame');
     const npTitle = document.getElementById('np-title');
 
-    // Stato motore WebAssembly + WebAudio (zero tag <video>)
-    let activeSessionId = 0;
-    let h264Decoder = null;
-    let audioCtx = null;
-    let nextAudioTime = 0;
-    let frameQueue = [];
-    let renderLoopId = null;
-    let imgDataCache = null;
-
-    function initWebAudio() {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx && AudioContextClass) {
-        audioCtx = new AudioContextClass();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      nextAudioTime = audioCtx ? audioCtx.currentTime + 0.15 : 0;
-    }
-
-    function initH264Decoder() {
-      if (typeof Decoder === 'undefined') return null;
-      const dec = new Decoder({ rgb: true });
-      dec.onPictureDecoded = function(buffer, width, height) {
-        if (!buffer || !width || !height) return;
-        const copy = new Uint8ClampedArray(buffer.length);
-        copy.set(buffer);
-        // Mantiene buffer fluido senza accumulare ritardo su Intel Atom
-        if (frameQueue.length > 45) frameQueue.splice(0, frameQueue.length - 30);
-        frameQueue.push({ data: copy, width, height });
-      };
-      return dec;
-    }
-
-    function startCanvasFrameLoop() {
-      if (renderLoopId) clearInterval(renderLoopId);
-      // 25 fps (40ms) sincronizzati con lo standard PAL europeo
-      renderLoopId = setInterval(() => {
-        if (frameQueue.length === 0) return;
-        const frame = frameQueue.shift();
-        if (canvasEl.width !== frame.width || canvasEl.height !== frame.height) {
-          canvasEl.width = frame.width;
-          canvasEl.height = frame.height;
-          imgDataCache = ctx.createImageData(frame.width, frame.height);
-        } else if (!imgDataCache) {
-          imgDataCache = ctx.createImageData(frame.width, frame.height);
-        }
-        imgDataCache.data.set(frame.data);
-        ctx.putImageData(imgDataCache, 0, 0);
-      }, 40);
-    }
-
-    function buildAdtsPacket(aacFrame, sampleRateIdx = 4, channelConfig = 2) {
-      const frameLen = aacFrame.byteLength + 7;
-      const adts = new Uint8Array(frameLen);
-      adts[0] = 0xFF;
-      adts[1] = 0xF1; // MPEG-4, Layer 0, no CRC
-      adts[2] = ((1) << 6) | ((sampleRateIdx & 0x0F) << 2) | ((channelConfig >> 2) & 0x01);
-      adts[3] = ((channelConfig & 0x03) << 6) | ((frameLen >> 11) & 0x03);
-      adts[4] = (frameLen >> 3) & 0xFF;
-      adts[5] = ((frameLen & 0x07) << 5) | 0x1F;
-      adts[6] = 0xFC;
-      adts.set(aacFrame, 7);
-      return adts.buffer;
-    }
-
-    async function queueAacAudioFrames(adtsChunks) {
-      if (!audioCtx || adtsChunks.length === 0) return;
-      let totalLen = 0;
-      for (const c of adtsChunks) totalLen += c.byteLength;
-      const combined = new Uint8Array(totalLen);
-      let offset = 0;
-      for (const c of adtsChunks) {
-        combined.set(new Uint8Array(c), offset);
-        offset += c.byteLength;
-      }
-      try {
-        const audioBuffer = await audioCtx.decodeAudioData(combined.buffer);
-        const src = audioCtx.createBufferSource();
-        src.buffer = audioBuffer;
-        src.connect(audioCtx.destination);
-        const now = audioCtx.currentTime;
-        if (nextAudioTime < now) nextAudioTime = now + 0.05;
-        src.start(nextAudioTime);
-        nextAudioTime += audioBuffer.duration;
-      } catch (e) {}
-    }
-
-    function processTsSegment(tsBytes, sessionId) {
-      if (sessionId !== activeSessionId || typeof muxjs === 'undefined') return;
-      const transmuxer = new muxjs.mp2t.Transmuxer();
-      const videoNals = [];
-      const audioAdts = [];
-
-      transmuxer.on('data', (segment) => {
-        if (segment.type === 'video' && segment.data) {
-          videoNals.push(segment.data);
-        } else if (segment.type === 'audio' && segment.data) {
-          audioAdts.push(buildAdtsPacket(segment.data));
-        }
-      });
-
-      transmuxer.push(new Uint8Array(tsBytes));
-      transmuxer.flush();
-
-      // Invia le unità H.264 al decoder WebAssembly
-      if (h264Decoder && videoNals.length > 0) {
-        for (const nal of videoNals) {
-          h264Decoder.decode(nal);
-        }
-      }
-
-      // Invia i pacchetti AAC alla Web Audio API
-      if (audioAdts.length > 0) {
-        queueAacAudioFrames(audioAdts);
-      }
-    }
-
-    async function runHlsCanvasEngine(m3u8Url, name, sessionId) {
-      const seenSegments = new Set();
-      let firstFrameShown = false;
-
-      while (sessionId === activeSessionId) {
-        try {
-          const res = await fetch(m3u8Url);
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          const playlistText = await res.text();
-          if (sessionId !== activeSessionId) return;
-
-          const lines = playlistText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-          const segUrls = [];
-          let targetDuration = 4;
-
-          for (const line of lines) {
-            if (line.startsWith('#EXT-X-TARGETDURATION:')) {
-              const td = parseInt(line.split(':')[1], 10);
-              if (!isNaN(td) && td > 0) targetDuration = td;
-            } else if (!line.startsWith('#')) {
-              const absUrl = line.startsWith('/') ? line : new URL(line, window.location.origin + m3u8Url).href;
-              segUrls.push(absUrl);
-            }
-          }
-
-          // Se è una master playlist con sotto-flussi, prende il primo flusso (SD)
-          if (playlistText.includes('#EXT-X-STREAM-INF') && segUrls.length > 0) {
-            m3u8Url = segUrls[0];
-            continue;
-          }
-
-          // Scarica solo gli ultimi 2 segmenti nuovi per ridurre latenza e carico CPU
-          const freshSegments = segUrls.filter(u => !seenSegments.has(u)).slice(-2);
-          for (const segUrl of freshSegments) {
-            if (sessionId !== activeSessionId) return;
-            seenSegments.add(segUrl);
-            if (seenSegments.size > 60) {
-              const firstKey = seenSegments.values().next().value;
-              seenSegments.delete(firstKey);
-            }
-
-            const segRes = await fetch(segUrl);
-            if (segRes.ok) {
-              const buf = await segRes.arrayBuffer();
-              processTsSegment(buf, sessionId);
-              if (!firstFrameShown) {
-                firstFrameShown = true;
-                npTitle.textContent = `${name} (Canvas Anti-Blocco)`;
-              }
-            }
-          }
-
-          await new Promise(r => setTimeout(r, Math.max(1500, (targetDuration / 2) * 1000)));
-        } catch (err) {
-          if (sessionId !== activeSessionId) return;
-          npTitle.textContent = `${name} — Riconnessione flusso...`;
-          await new Promise(r => setTimeout(r, 2000));
-        }
-      }
-    }
-
-    function toggleFullscreenCanvas() {
-      const target = ytFrame.classList.contains('hidden') ? canvasEl : ytFrame;
-      if (!document.fullscreenElement) {
-        if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
-        else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
-      } else {
-        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-      }
-    }
-
     window.addEventListener('DOMContentLoaded', () => {
       updateFilterButtons();
-      startCanvasFrameLoop();
 
       const urlParams = new URLSearchParams(window.location.search);
       const urlPin = urlParams.get('pin');
@@ -399,7 +201,7 @@
         loadPlaylistText(cachedRaw);
       } else if (savedUrl) {
         document.getElementById('m3u-url').value = savedUrl;
-        fetchM3U(savedUrl, false);
+        fetchM3U(savedUrl);
       } else {
         document.getElementById('channel-grid').innerHTML =
           '<div class="empty-msg">Nessuna lista attiva. Tocca <strong>⚙️ Lista M3U</strong> per sbloccare con PIN o inserire un URL.</div>';
@@ -444,11 +246,7 @@
 
     function toggleFavorite(e, url) {
       e.stopPropagation();
-      if (favorites.includes(url)) {
-        favorites = favorites.filter(f => f !== url);
-      } else {
-        favorites.push(url);
-      }
+      favorites = favorites.includes(url) ? favorites.filter(f => f !== url) : [...favorites, url];
       localStorage.setItem('dp_favs', JSON.stringify(favorites));
       renderChannels();
     }
@@ -469,13 +267,12 @@
         const res = await fetch(`/api/proxy?type=m3u&pin=${encodeURIComponent(pin)}`);
         if (!res.ok) {
           localStorage.removeItem('dp_pin');
-          grid.innerHTML = '<div class="empty-msg">PIN non corretto o lista non impostata su Vercel. Verifica in <strong>⚙️ Lista M3U</strong>.</div>';
+          grid.innerHTML = '<div class="empty-msg">PIN non corretto o lista non impostata su Vercel.</div>';
           return;
         }
-        const text = await res.text();
-        loadPlaylistText(text);
+        loadPlaylistText(await res.text());
       } catch (err) {
-        grid.innerHTML = '<div class="empty-msg">Errore di rete durante il caricamento della lista.</div>';
+        grid.innerHTML = '<div class="empty-msg">Errore di rete durante il caricamento.</div>';
       }
     }
 
@@ -528,16 +325,12 @@
       localStorage.setItem('dp_m3u_url', url);
       localStorage.removeItem('dp_m3u_content');
       localStorage.removeItem('dp_pin');
-      await fetchM3U(url, false);
+      await fetchM3U(url);
       switchTab('tv');
     }
 
     function clearM3U() {
-      localStorage.removeItem('dp_m3u_url');
-      localStorage.removeItem('dp_m3u_content');
-      localStorage.removeItem('dp_pin');
-      localStorage.removeItem('dp_last_url');
-      localStorage.removeItem('dp_last_name');
+      ['dp_m3u_url', 'dp_m3u_content', 'dp_pin'].forEach(k => localStorage.removeItem(k));
       allChannels = [];
       selectedGroup = '';
       document.getElementById('m3u-url').value = '';
@@ -546,18 +339,16 @@
       renderChannels();
     }
 
-    async function fetchM3U(url, autoResume) {
+    async function fetchM3U(url) {
       const grid = document.getElementById('channel-grid');
       grid.innerHTML = '<div class="empty-msg">Caricamento lista in corso...</div>';
       try {
         let res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
         if (!res.ok) res = await fetch(url);
-        if (!res.ok) throw new Error('Errore HTTP ' + res.status);
-        const text = await res.text();
-        loadPlaylistText(text);
-        if (autoResume && currentStreamUrl) playChannel(currentStreamName, currentStreamUrl);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        loadPlaylistText(await res.text());
       } catch (err) {
-        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo.</div>';
+        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link sia attivo.</div>';
       }
     }
 
@@ -614,9 +405,8 @@
         return;
       }
 
-      const slice = filtered.slice(0, 150);
       grid.innerHTML = '';
-      slice.forEach(ch => {
+      filtered.slice(0, 150).forEach(ch => {
         const btn = document.createElement('button');
         btn.className = 'ch-btn' + (ch.url === currentStreamUrl ? ' playing' : '');
         const isSD = /\bsd\b/i.test(ch.name);
@@ -636,24 +426,32 @@
 
     function playChannel(name, url) {
       stopAll(false);
-      initWebAudio();
-
       ytFrame.classList.add('hidden');
-      canvasEl.classList.remove('hidden');
+      videoEl.classList.remove('hidden');
 
       currentStreamUrl = url;
-      currentStreamName = name;
-      localStorage.setItem('dp_last_url', url);
-      localStorage.setItem('dp_last_name', name);
-      npTitle.textContent = `Avvio decoder WebAssembly: ${name}...`;
+      npTitle.textContent = `Caricamento: ${name}...`;
       renderChannels();
 
-      activeSessionId++;
-      frameQueue = [];
-      h264Decoder = initH264Decoder();
+      const streamUrl = url.startsWith('http://')
+        ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
+        : url;
 
-      const proxyM3u8 = `/api/proxy?type=stream&url=${encodeURIComponent(url)}`;
-      runHlsCanvasEngine(proxyM3u8, name, activeSessionId);
+      videoEl.onplaying = () => { npTitle.textContent = name; };
+      videoEl.onerror = () => { npTitle.textContent = `${name} — Errore flusso`; };
+
+      if (Hls.isSupported() && !url.endsWith('.mp4')) {
+        hls = new Hls({ maxBufferLength: 10, maxMaxBufferLength: 20 });
+        hls.loadSource(streamUrl);
+        hls.attachMedia(videoEl);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (data.fatal) npTitle.textContent = `${name} — Errore (${data.details})`;
+        });
+      } else {
+        videoEl.src = streamUrl;
+        videoEl.play().catch(() => {});
+      }
     }
 
     async function searchYouTube() {
@@ -676,7 +474,7 @@
         const items = data.items || [];
 
         if (!items.length) {
-          resultsBox.innerHTML = '<div class="empty-msg">Nessun video trovato per questa ricerca.</div>';
+          resultsBox.innerHTML = '<div class="empty-msg">Nessun video trovato.</div>';
           return;
         }
 
@@ -695,13 +493,13 @@
           resultsBox.appendChild(card);
         });
       } catch (e) {
-        resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova tra qualche secondo oppure incolla il link diretto del video.</div>';
+        resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova o incolla il link diretto.</div>';
       }
     }
 
     function playYouTubeVideo(id, title) {
       stopAll(true);
-      canvasEl.classList.add('hidden');
+      videoEl.classList.add('hidden');
       ytFrame.classList.remove('hidden');
       ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
       npTitle.textContent = title;
@@ -715,15 +513,15 @@
     }
 
     function stopAll(clearSaved = true) {
-      activeSessionId++;
-      frameQueue = [];
-      h264Decoder = null;
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+      if (hls) { hls.destroy(); hls = null; }
+      videoEl.onplaying = null;
+      videoEl.onerror = null;
+      videoEl.pause();
+      videoEl.removeAttribute('src');
+      videoEl.load();
       ytFrame.src = '';
       if (clearSaved) {
         currentStreamUrl = '';
-        localStorage.removeItem('dp_last_url');
         npTitle.textContent = 'Riproduzione fermata';
         renderChannels();
       }
