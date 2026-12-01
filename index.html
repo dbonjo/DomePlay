@@ -24,12 +24,14 @@
     .brand { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
     .brand span { color: var(--accent); }
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    button, .file-label {
+    button, .file-label, select {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
       padding: 10px 14px; border-radius: 10px; font-size: 0.98rem; font-weight: 600;
       cursor: pointer; transition: background 0.15s, border-color 0.15s; min-height: 46px;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
+    select { max-width: 220px; outline: none; }
+    select:focus { border-color: var(--accent); }
     button:active, button:hover, .file-label:hover { background: var(--card-hover); }
     button.active, .file-label.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
@@ -37,7 +39,7 @@
 
     .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
     input[type="text"], input[type="url"] {
-      flex: 1; min-width: 200px; background: var(--card); color: var(--text);
+      flex: 1; min-width: 180px; background: var(--card); color: var(--text);
       border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px;
       font-size: 1rem; min-height: 46px; outline: none;
     }
@@ -98,9 +100,12 @@
     </div>
   </header>
 
-  <!-- 1. BARRA RICERCA TV -->
+  <!-- 1. BARRA RICERCA TV CON MENU CATEGORIE -->
   <div id="bar-tv" class="top-search-bar">
-    <input type="text" id="search-input" placeholder="Cerca canale TV (es. Rai, Canale 5, Sport)..." oninput="renderChannels()" />
+    <select id="group-select" onchange="renderChannels()">
+      <option value="">Tutte le categorie</option>
+    </select>
+    <input type="text" id="search-input" placeholder="Cerca canale TV..." oninput="renderChannels()" />
     <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
     <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
   </div>
@@ -180,9 +185,8 @@
       const savedUrl = localStorage.getItem('dp_m3u_url');
 
       if (cachedRaw) {
-        allChannels = parseM3U(cachedRaw);
+        loadPlaylistText(cachedRaw);
         document.getElementById('file-status').textContent = `Lista locale attiva (${allChannels.length} canali)`;
-        renderChannels();
       } else if (savedUrl) {
         document.getElementById('m3u-url').value = savedUrl;
         fetchM3U(savedUrl, false);
@@ -239,19 +243,36 @@
       renderChannels();
     }
 
+    function loadPlaylistText(content) {
+      allChannels = parseM3U(content);
+      populateGroups();
+      renderChannels();
+    }
+
+    function populateGroups() {
+      const select = document.getElementById('group-select');
+      const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
+      select.innerHTML = `<option value="">Tutte le categorie (${allChannels.length})</option>`;
+      groups.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = g;
+        select.appendChild(opt);
+      });
+    }
+
     function loadM3UFile(event) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
         const content = e.target.result;
-        allChannels = parseM3U(content);
+        loadPlaylistText(content);
         try {
           localStorage.setItem('dp_m3u_content', content);
           localStorage.removeItem('dp_m3u_url');
         } catch (err) {}
         document.getElementById('file-status').textContent = `Caricato: ${file.name} (${allChannels.length} canali)`;
-        renderChannels();
         switchTab('tv');
       };
       reader.readAsText(file);
@@ -274,6 +295,7 @@
       allChannels = [];
       document.getElementById('m3u-url').value = '';
       document.getElementById('file-status').textContent = '';
+      populateGroups();
       renderChannels();
     }
 
@@ -285,9 +307,8 @@
         if (!res.ok) res = await fetch(url);
         if (!res.ok) throw new Error('Errore HTTP ' + res.status);
         const text = await res.text();
-        allChannels = parseM3U(text);
+        loadPlaylistText(text);
         try { localStorage.setItem('dp_m3u_content', text); } catch (e) {}
-        renderChannels();
         if (autoResume && currentStreamUrl) playChannel(currentStreamName, currentStreamUrl);
       } catch (err) {
         grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo oppure carica il file direttamente da <strong>⚙️ Lista M3U</strong>.</div>';
@@ -298,14 +319,23 @@
       const lines = content.split(/\r?\n/);
       const list = [];
       let currentName = '';
+      let currentGroup = '';
+
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim();
         if (line.startsWith('#EXTINF:')) {
           const commaIdx = line.lastIndexOf(',');
           currentName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : 'Canale';
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          currentGroup = groupMatch ? groupMatch[1].trim() : 'Altro';
         } else if (line && !line.startsWith('#')) {
-          list.push({ name: currentName || 'Canale ' + (list.length + 1), url: line });
+          list.push({
+            name: currentName || 'Canale ' + (list.length + 1),
+            group: currentGroup || 'Altro',
+            url: line
+          });
           currentName = '';
+          currentGroup = '';
         }
       }
       return list;
@@ -314,10 +344,11 @@
     function renderChannels() {
       const grid = document.getElementById('channel-grid');
       const query = document.getElementById('search-input').value.toLowerCase().trim();
+      const selectedGroup = document.getElementById('group-select').value;
 
       const filtered = allChannels.filter(ch => {
-        const nameLower = ch.name.toLowerCase();
-        if (query && !nameLower.includes(query)) return false;
+        if (selectedGroup && ch.group !== selectedGroup) return false;
+        if (query && !ch.name.toLowerCase().includes(query)) return false;
         if (onlySD && !/\bsd\b/i.test(ch.name)) return false;
         if (onlyFav && !favorites.includes(ch.url)) return false;
         return true;
@@ -339,7 +370,8 @@
           <div class="ch-name">${escapeHtml(ch.name)}</div>
           <div class="ch-tag">
             ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
-            <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
+            <span>${escapeHtml(ch.group)}</span> • 
+            <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★' : '☆'}</span>
           </div>
         `;
         btn.onclick = () => playChannel(ch.name, ch.url);
