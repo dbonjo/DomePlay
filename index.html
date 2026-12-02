@@ -673,16 +673,27 @@
         resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova tra qualche secondo oppure incolla il link diretto del video.</div>';
       }
     }
-
     function playYouTubeVideo(id, title) {
       stopAll(true);
-      videoEl.classList.add('hidden');
+      ytFrame.classList.add('hidden');
       bridgeCanvas.classList.add('hidden');
-      ytFrame.classList.remove('hidden');
-      ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
-      npTitle.textContent = title;
+      videoEl.classList.remove('hidden');
+      npTitle.textContent = `Caricamento: ${title}...`;
+
+      videoEl.onerror = () => {
+        npTitle.textContent = `${title} — Errore caricamento video`;
+      };
+
+      videoEl.onplaying = () => {
+        npTitle.textContent = title;
+        if (bridgeMode === 'phone') startFrameStreaming();
+      };
+
+      videoEl.src = `/api/proxy?type=ytstream&id=${encodeURIComponent(id)}`;
+      videoEl.play().catch(() => {});
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    
 
     function extractYouTubeId(input) {
       if (/^[a-zA-Z0-9_-]{11}$/.test(input)) return input;
