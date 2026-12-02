@@ -1,9 +1,28 @@
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  const allowedOrigin = process.env.ALLOWED_ORIGIN || '*';
+  res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
   res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const { type, q, url, pin } = req.query;
+
+  const isSafeUrl = (target) => {
+    try {
+      const parsed = new URL(target);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+      const host = parsed.hostname;
+      if (
+        host === 'localhost' ||
+        host.startsWith('127.') ||
+        host.startsWith('10.') ||
+        host.startsWith('192.168.') ||
+        host.startsWith('169.254.')
+      ) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   try {
     // 1. Ricerca YouTube
@@ -11,13 +30,13 @@ export default async function handler(req, res) {
       const ytUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
       const response = await fetch(ytUrl, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
           'Accept-Language': 'it-IT,it;q=0.9,en;q=0.8'
         }
       });
       const html = await response.text();
       const match = html.match(/var ytInitialData = ({.*?});<\/script>/);
-      if (!match) return res.status(500).json({ error: 'Dati YouTube non trovati' });
+      if (!match) return res.status(502).json({ error: 'Dati YouTube non trovati' });
 
       const data = JSON.parse(match[1]);
       const sections = data?.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents || [];
@@ -27,7 +46,7 @@ export default async function handler(req, res) {
         const items = sec?.itemSectionRenderer?.contents || [];
         for (const item of items) {
           const v = item.videoRenderer;
-          if (v && v.videoId) {
+          if (v?.videoId) {
             results.push({
               id: v.videoId,
               title: v.title?.runs?.[0]?.text || 'Video YouTube',
@@ -42,7 +61,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ items: results });
     }
 
-    // 2. Scarica lista M3U principale (da URL inserito manualmente oppure da variabile Vercel protetta da PIN)
+    // 2. Scarica lista M3U
     if (type === 'm3u') {
       let targetUrl = url;
       if (!targetUrl) {
@@ -53,6 +72,8 @@ export default async function handler(req, res) {
         targetUrl = process.env.DEFAULT_M3U_URL;
       }
 
+      if (!isSafeUrl(targetUrl)) return res.status(400).send('URL non valido');
+
       const response = await fetch(targetUrl, {
         headers: { 'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18' }
       });
@@ -62,8 +83,10 @@ export default async function handler(req, res) {
       return res.status(200).send(text);
     }
 
-    // 3. Proxy HLS (.m3u8 e segmenti .ts) per bypassare il blocco HTTP su HTTPS
+    // 3. Proxy HLS (.m3u8, chiavi AES, tracce audio e segmenti .ts)
     if (type === 'stream' && url) {
+      if (!isSafeUrl(url)) return res.status(400).end();
+
       const response = await fetch(url, {
         headers: { 'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18' },
         redirect: 'follow'
@@ -73,21 +96,33 @@ export default async function handler(req, res) {
       const finalUrl = response.url || url;
       const contentType = response.headers.get('content-type') || '';
 
-      if (finalUrl.includes('.m3u8') || contentType.includes('mpegurl') || contentType.includes('x-mpegURL')) {
+      if (finalUrl.includes('.m3u8') || contentType.includes('mpegurl') || contentType.includes('x-mpegurl')) {
         const text = await response.text();
         const baseUrl = new URL(finalUrl);
+
+        const toProxy = (rawUri) => {
+          const absolute = new URL(rawUri, baseUrl).href;
+          return `/api/proxy?type=stream&url=${encodeURIComponent(absolute)}`;
+        };
+
         const rewritten = text.split(/\r?\n/).map(line => {
           const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith('#')) return line;
-          const absolute = new URL(trimmed, baseUrl).href;
-          return `/api/proxy?type=stream&url=${encodeURIComponent(absolute)}`;
+          if (!trimmed) return line;
+
+          if (trimmed.startsWith('#')) {
+            return line.replace(/URI="([^"]+)"/gi, (_, uri) => `URI="${toProxy(uri)}"`);
+          }
+
+          return toProxy(trimmed);
         }).join('\n');
 
         res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+        res.setHeader('Cache-Control', 'no-store');
         return res.status(200).send(rewritten);
       }
 
       res.setHeader('Content-Type', contentType || 'video/mp2t');
+      res.setHeader('Cache-Control', 'public, max-age=60');
       const arrayBuffer = await response.arrayBuffer();
       return res.status(200).send(Buffer.from(arrayBuffer));
     }
