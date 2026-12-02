@@ -3,683 +3,569 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="DomePlay" />
+  <meta name="theme-color" content="#0f1115" />
   <title>DomePlay</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230c0d10'/%3E%3Ccircle cx='256' cy='256' r='176' fill='%233b82f6'/%3E%3Cpolygon points='216,176 344,256 216,336' fill='%23ffffff'/%3E%3C/svg%3E" />
-<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230c0d10'/%3E%3Ccircle cx='256' cy='256' r='176' fill='%233b82f6'/%3E%3Cpolygon points='216,176 344,256 216,336' fill='%23ffffff'/%3E%3C/svg%3E" />
-<meta name="theme-color" content="#0c0d10" />
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f1115'/%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%233b82f6'/%3E%3Cstop offset='100%25' stop-color='%232563eb'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='36' y='36' width='440' height='440' rx='92' fill='url(%23g)' fill-opacity='0.16' stroke='%233b82f6' stroke-width='12'/%3E%3Cpolygon points='196,152 368,256 196,360' fill='%233b82f6'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230f1115'/%3E%3Cpolygon points='196,152 368,256 196,360' fill='%233b82f6'/%3E%3C/svg%3E" />
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
-      --bg: #0c0d10;
-      --card: #16181f;
-      --card-hover: #21242e;
-      --accent: #3b82f6;
-      --accent-green: #22c55e;
-      --accent-red: #ef4444;
+      --bg: #0f1115;
+      --panel: #181b22;
+      --panel-hover: #222630;
+      --border: #2a2f3d;
       --text: #f3f4f6;
       --muted: #9ca3af;
-      --border: #272a35;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --purple: #7c3aed;
+      --green: #16a34a;
+      --danger: #dc2626;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 12px; max-width: 1100px; margin: 0 auto; }
-
-    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
-    .brand { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.5px; display: flex; align-items: center; gap: 8px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      padding: 12px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
     .brand span { color: var(--accent); }
-    .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    button, .file-label {
-      background: var(--card); color: var(--text); border: 1px solid var(--border);
-      padding: 10px 14px; border-radius: 10px; font-size: 0.95rem; font-weight: 600;
-      cursor: pointer; min-height: 46px;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
     }
-    button:active, button:hover, .file-label:hover { background: var(--card-hover); }
-    button.active, .file-label.active { background: var(--accent); border-color: var(--accent); color: #fff; }
-    button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
-    button.bridge-btn { background: #6d28d9; border-color: #8b5cf6; color: #fff; }
-    button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
+    button:hover { background: var(--panel-hover); }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.btn-purple { background: var(--purple); border-color: var(--purple); color: #fff; }
+    button.btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+    button.btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .hidden { display: none !important; }
 
-    .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-    input[type="text"], input[type="url"], input[type="password"] {
-      flex: 1; min-width: 180px; background: var(--card); color: var(--text);
-      border: 1px solid var(--border); padding: 10px 14px; border-radius: 10px;
-      font-size: 1rem; min-height: 46px; outline: none;
+    .search-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input[type="text"], input[type="password"] {
+      flex: 1;
+      min-width: 200px;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      outline: none;
     }
     input:focus { border-color: var(--accent); }
 
     .player-wrap {
-      position: relative; width: 100%; background: #000; border-radius: 12px;
-      overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
-      aspect-ratio: 16 / 9; max-height: 54vh;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
     }
-    .player-wrap:fullscreen { max-height: 100vh; border-radius: 0; border: 0; }
-    .player-wrap:-webkit-full-screen { max-height: 100vh; border-radius: 0; border: 0; }
-    video, iframe, canvas { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
+    video, iframe, canvas {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #000;
+    }
 
     .now-playing {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      background: var(--card); padding: 8px 14px; border-radius: 10px; margin-bottom: 12px;
-      border: 1px solid var(--border); font-size: 0.9rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
     }
-    .status-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent-green); margin-right: 8px; }
-    .np-actions { display: flex; gap: 8px; align-items: center; }
+    .np-info { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.95rem; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+    .np-actions { display: flex; gap: 8px; }
 
-    .cat-strip {
-      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
-      -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+    .categories {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 12px;
     }
     .cat-btn {
-      white-space: nowrap; flex-shrink: 0; padding: 10px 16px; min-height: 46px;
-      font-size: 0.95rem; border-radius: 22px; background: var(--card);
+      white-space: nowrap;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
     }
-    .cat-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-    .ch-btn {
-      text-align: left; display: flex; flex-direction: column; justify-content: center;
-      align-items: flex-start; padding: 14px 16px; min-height: 74px;
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 10px;
     }
-    .ch-btn.playing { border-color: var(--accent-green); background: #132a1c; border-width: 2px; }
-    .ch-name { font-size: 1.02rem; font-weight: 700; line-height: 1.25; word-break: break-word; }
-    .ch-tag { font-size: 0.8rem; color: var(--muted); margin-top: 5px; }
-    .badge-sd { color: #38bdf8; font-weight: 700; }
-
-    .yt-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-    .yt-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-      overflow: hidden; cursor: pointer; display: flex; flex-direction: column;
-      text-align: left; padding: 0; min-height: auto;
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: transform 0.12s, border-color 0.12s;
     }
-    .yt-card:hover { border-color: var(--accent); background: var(--card-hover); }
-    .yt-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
-    .yt-info { padding: 10px; width: 100%; }
-    .yt-title { font-size: 0.9rem; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .yt-author { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+    .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .card-logo {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      background: #0b0d10;
+      border-radius: 8px;
+      padding: 4px;
+    }
+    .fav-star { font-size: 1.2rem; color: var(--muted); padding: 4px; }
+    .fav-star.active { color: #facc15; }
+    .card-title { font-weight: 600; font-size: 0.9rem; word-break: break-word; }
+    .card-sub { font-size: 0.78rem; color: var(--muted); }
 
-    .hidden { display: none !important; }
-    .box-panel { background: var(--card); padding: 16px; border-radius: 12px; border: 1px solid var(--border); margin-bottom: 12px; }
-    .box-panel h3 { margin-bottom: 6px; font-size: 1.05rem; }
-    .box-panel p { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; line-height: 1.4; }
-    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .empty-msg { color: var(--muted); text-align: center; padding: 24px 12px; font-size: 0.95rem; grid-column: 1 / -1; }
-    .code-badge { font-size: 1.3rem; font-weight: 800; letter-spacing: 3px; background: #000; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); color: #38bdf8; }
+    .yt-thumb {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 8px;
+      background: #000;
+    }
+
+    .box-panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .box-panel h3 { margin-bottom: 8px; font-size: 1.05rem; }
+    .box-panel p { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 12px;
+      font-size: 0.95rem;
+    }
   </style>
 </head>
 <body>
+  <div class="container">
+    <header>
+      <div class="brand">▶ <span>Dome</span>Play</div>
+      <div class="nav-tabs">
+        <button id="tab-tv" class="active" onclick="switchTab('tv')">📺 TV Live</button>
+        <button id="tab-yt" onclick="switchTab('yt')">🎬 YouTube</button>
+        <button id="tab-bridge" class="btn-purple" onclick="switchTab('bridge')">📱 Ponte Auto</button>
+        <button id="tab-m3u" onclick="switchTab('m3u')">⚙️ Lista M3U</button>
+        <button class="btn-green" onclick="shareWhatsApp()">💬 WhatsApp</button>
+      </div>
+    </header>
 
-  <header>
-    <div class="brand">▶ <span>Dome</span>Play</div>
-    <div class="nav-btns">
-      <button id="tab-tv" class="active" onclick="switchTab('tv')">📺 TV Live</button>
-      <button id="tab-yt" onclick="switchTab('yt')">🎬 YouTube</button>
-      <button id="tab-bridge" class="bridge-btn" onclick="switchTab('bridge')">📲 Ponte Auto</button>
-      <button id="tab-cfg" onclick="switchTab('cfg')">⚙️ Lista M3U</button>
-      <button class="wa-btn" onclick="openWhatsApp()">💬 WhatsApp</button>
+    <!-- BARRA RICERCA TV -->
+    <div id="tv-controls" class="search-bar">
+      <input type="text" id="tv-search" placeholder="Cerca canale TV (es. Rai, Canale 5, Sport)..." oninput="renderChannels()" />
+      <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
+      <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
     </div>
-  </header>
 
-  <div id="bar-tv" class="top-search-bar">
-    <input type="text" id="search-input" placeholder="Cerca canale TV (es. Rai, Canale 5, Sport)..." oninput="renderChannels()" />
-    <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
-    <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
+    <!-- BARRA RICERCA YOUTUBE -->
+    <div id="yt-controls" class="search-bar hidden">
+      <input type="text" id="yt-search" placeholder="Cerca video o incolla link YouTube..." onkeydown="if(event.key==='Enter') searchYouTube()" />
+      <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
+    </div>
+
+    <!-- PLAYER PRINCIPALE -->
+    <div class="player-wrap" id="player-box">
+      <video id="video-player" controls playsinline webkit-playsinline></video>
+      <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <canvas id="bridge-canvas" class="hidden"></canvas>
+    </div>
+
+    <!-- BARRA STATO RIPRODUZIONE -->
+    <div class="now-playing">
+      <div class="np-info">
+        <span class="dot"></span>
+        <span id="np-title">Pronto</span>
+      </div>
+      <div class="np-actions">
+        <button class="active" onclick="toggleFullscreen()">⛶ Schermo Intero</button>
+        <button onclick="stopAll()">■ Stop</button>
+      </div>
+    </div>
+
+    <!-- SEZIONE TV LIVE -->
+    <section id="sec-tv">
+      <div id="cat-bar" class="categories"></div>
+      <div id="tv-grid" class="grid"></div>
+      <div id="tv-empty" class="empty-msg">Caricamento lista canali...</div>
+    </section>
+
+    <!-- SEZIONE YOUTUBE -->
+    <section id="sec-yt" class="hidden">
+      <div id="yt-results" class="grid">
+        <div class="empty-msg">Cerca un video oppure incolla un indirizzo YouTube qui sopra.</div>
+      </div>
+    </section>
+
+    <!-- SEZIONE PONTE AUTO (TELEFONO -> TESLA) -->
+    <section id="sec-bridge" class="hidden">
+      <div class="box-panel">
+        <h3>📱 Ponte Video per Tesla in Marcia</h3>
+        <p>Avvia il canale sul telefono (modalità Telefono) e collegati dallo schermo della Tesla (modalità Auto) con lo stesso codice stanza per guardare il flusso sul canvas con controllo touch dei canali.</p>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="text" id="room-code" placeholder="Codice stanza (es. 2305)" value="2305" />
+          <button class="active" onclick="startBridgePhone()">1. Avvia su Telefono</button>
+          <button class="btn-purple" onclick="startBridgeCar()">2. Ricevi su Auto (Tesla)</button>
+          <button class="btn-danger" onclick="stopBridge()">Disconnetti</button>
+        </div>
+        <div id="bridge-status" class="card-sub">Stato ponte: Non connesso</div>
+      </div>
+    </section>
+
+    <!-- SEZIONE LISTA M3U / PIN -->
+    <section id="sec-m3u" class="hidden">
+      <div class="box-panel">
+        <h3>⚙️ Configurazione Lista M3U & PIN</h3>
+        <p>Inserisci il PIN personale per caricare la lista privata salvata su Vercel oppure incolla un indirizzo M3U diretto.</p>
+        <div class="row" style="margin-bottom:10px;">
+          <input type="password" id="pin-input" placeholder="PIN (es. 2305)" />
+          <button class="active" onclick="loadByPin()">Carica con PIN</button>
+        </div>
+        <div class="row">
+          <input type="text" id="m3u-url-input" placeholder="Oppure URL diretto lista .m3u / .m3u8..." />
+          <button onclick="loadByUrl()">Carica URL</button>
+        </div>
+      </div>
+    </section>
   </div>
-
-  <div id="bar-yt" class="top-search-bar hidden">
-    <input type="text" id="yt-query" placeholder="Cerca video su YouTube o incolla link..." onkeydown="if(event.key==='Enter') searchYouTube()" />
-    <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
-  </div>
-
-  <div id="player-container" class="player-wrap">
-    <video id="tv-video" controls playsinline webkit-playsinline autoplay></video>
-    <canvas id="bridge-canvas" class="hidden" width="640" height="360"></canvas>
-    <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
-  </div>
-
-  <div class="now-playing">
-    <div><span class="status-dot"></span><strong id="np-title">Pronto</strong></div>
-    <div class="np-actions">
-      <button style="padding: 6px 12px; min-height: 36px; font-size: 0.85rem; background: #1d4ed8; border-color: #3b82f6;" onclick="toggleFullscreen()">⛶ Schermo Intero</button>
-      <button style="padding: 6px 12px; min-height: 36px; font-size: 0.85rem;" onclick="stopAll()">⏹ Stop</button>
-    </div>
-  </div>
-
-  <section id="sec-tv">
-    <div id="cat-strip" class="cat-strip"></div>
-    <div id="channel-grid" class="grid"></div>
-  </section>
-
-  <section id="sec-yt" class="hidden">
-    <div id="yt-results" class="yt-grid">
-      <div class="empty-msg">Digita cosa vuoi vedere nella barra qui sopra e premi <strong>🔍 Cerca</strong>.</div>
-    </div>
-  </section>
-
-  <!-- SEZIONE PONTE TELEFONO -> TESLA -->
-  <section id="sec-bridge" class="hidden">
-    <div class="box-panel">
-      <h3>Passo 1 — Sul tuo Oppo Reno2 (Modalità Ponte)</h3>
-      <p>Avvia il ponte sul telefono collegato in hotspot con la Tesla. Il telefono decodifica i canali e li invia all'auto senza blocchi in marcia.</p>
-      <div class="row" style="margin-bottom: 10px;">
-        <button class="bridge-btn" onclick="startPhoneBridge()">📲 Avvia Ponte su questo Telefono</button>
-        <span id="bridge-code-box" class="code-badge hidden">----</span>
-      </div>
-      <p id="bridge-phone-status" style="color: #38bdf8; margin-bottom: 0;"></p>
-    </div>
-
-    <div class="box-panel">
-      <h3>Passo 2 — Sullo schermo della Tesla (Telecomando Touch)</h3>
-      <p>Inserisci il codice a 4 cifre mostrato sul telefono. Potrai cambiare canale toccando direttamente lo schermo della Tesla.</p>
-      <div class="row">
-        <input type="text" id="join-code" placeholder="Codice 4 cifre (es. 2305)" inputmode="numeric" maxlength="6" />
-        <button class="active" onclick="connectTeslaToBridge()">🚗 Collega Tesla al Telefono</button>
-        <button onclick="disconnectBridge()" style="border-color: var(--accent-red); color: #fca5a5;">Scollega</button>
-      </div>
-      <p id="bridge-car-status" style="color: #22c55e; margin-top: 10px; margin-bottom: 0;"></p>
-    </div>
-  </section>
-
-  <section id="sec-cfg" class="hidden">
-    <div class="box-panel">
-      <h3>1. Sblocca la lista privata con PIN</h3>
-      <p>Inserisci il tuo PIN per caricare automaticamente la lista configurata su Vercel.</p>
-      <div class="row">
-        <input type="password" id="pin-input" placeholder="Inserisci PIN..." inputmode="numeric" />
-        <button class="active" onclick="unlockWithPin()">🔓 Sblocca Lista</button>
-      </div>
-    </div>
-
-    <div class="box-panel">
-      <h3>2. Oppure collega un altro file o URL M3U</h3>
-      <p>Per caricare una lista locale o un indirizzo alternativo.</p>
-      <div class="row" style="margin-bottom: 10px;">
-        <input type="url" id="m3u-url" placeholder="http:// o https://..." />
-        <button class="active" onclick="saveAndLoadM3U()">Carica URL</button>
-      </div>
-      <div class="row">
-        <label class="file-label">
-          📂 Scegli file .m3u
-          <input type="file" id="m3u-file" accept=".m3u,.m3u8,text/plain" class="hidden" onchange="loadM3UFile(event)" />
-        </label>
-        <button onclick="clearM3U()" style="border-color: var(--accent-red); color: #fca5a5;">Cancella lista salvata</button>
-      </div>
-    </div>
-  </section>
 
   <script>
-    let allChannels = [];
-    let selectedGroup = '';
-    let onlySD = localStorage.getItem('dp_only_sd') === '1';
-    let onlyFav = false;
-    let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
-    let currentStreamUrl = '';
-    let hls = null;
-
-    // Variabili Ponte WebRTC (Telefono <-> Tesla)
-    let peer = null;
-    let dataConn = null;
-    let bridgeMode = 'none'; // 'phone' | 'car' | 'none'
-    let frameTimer = null;
-    const offCanvas = document.createElement('canvas');
-    offCanvas.width = 480;
-    offCanvas.height = 270;
-    const offCtx = offCanvas.getContext('2d');
-
-    const videoEl = document.getElementById('tv-video');
-    const bridgeCanvas = document.getElementById('bridge-canvas');
-    const bridgeCtx = bridgeCanvas.getContext('2d');
+    const videoEl = document.getElementById('video-player');
     const ytFrame = document.getElementById('yt-frame');
+    const bridgeCanvas = document.getElementById('bridge-canvas');
     const npTitle = document.getElementById('np-title');
 
+    let channels = [];
+    let currentCat = 'Tutti';
+    let onlySD = false;
+    let onlyFav = false;
+    let favorites = JSON.parse(localStorage.getItem('domeplay_favs') || '[]');
+    let hls = null;
+
+    // Variabili Ponte WebRTC / PeerJS
+    let peer = null;
+    let dataConn = null;
+    let mediaCall = null;
+    let bridgeMode = null; // 'phone' | 'car'
+    let frameTimer = null;
+
+    // Avvio automatico con PIN da URL o localStorage
     window.addEventListener('DOMContentLoaded', () => {
-      updateFilterButtons();
+      const params = new URLSearchParams(window.location.search);
+      const urlPin = params.get('pin');
+      const savedPin = localStorage.getItem('domeplay_pin');
+      const savedM3u = localStorage.getItem('domeplay_m3u');
 
-      const urlPin = new URLSearchParams(window.location.search).get('pin');
-      if (urlPin) localStorage.setItem('dp_pin', urlPin);
-
-      const savedBridgeCode = localStorage.getItem('dp_bridge_code');
-      if (savedBridgeCode) document.getElementById('join-code').value = savedBridgeCode;
-
-      const savedPin = localStorage.getItem('dp_pin');
-      const cachedRaw = localStorage.getItem('dp_m3u_content');
-      const savedUrl = localStorage.getItem('dp_m3u_url');
-
-      if (savedPin) {
+      if (urlPin) {
+        localStorage.setItem('domeplay_pin', urlPin);
+        document.getElementById('pin-input').value = urlPin;
+        fetchM3U(`/api/proxy?type=m3u&pin=${encodeURIComponent(urlPin)}`);
+      } else if (savedPin) {
         document.getElementById('pin-input').value = savedPin;
-        fetchProtectedM3U(savedPin);
-      } else if (cachedRaw) {
-        loadPlaylistText(cachedRaw);
-      } else if (savedUrl) {
-        document.getElementById('m3u-url').value = savedUrl;
-        fetchM3U(savedUrl);
+        fetchM3U(`/api/proxy?type=m3u&pin=${encodeURIComponent(savedPin)}`);
+      } else if (savedM3u) {
+        document.getElementById('m3u-url-input').value = savedM3u;
+        fetchM3U(`/api/proxy?type=m3u&url=${encodeURIComponent(savedM3u)}`);
       } else {
-        document.getElementById('channel-grid').innerHTML =
-          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per sbloccare con PIN.</div>';
+        document.getElementById('tv-empty').textContent = 'Inserisci il PIN nella scheda "Lista M3U" per caricare i canali.';
       }
     });
 
     function switchTab(tab) {
-      ['tv', 'yt', 'bridge', 'cfg'].forEach(t => {
-        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
-        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+      ['tv', 'yt', 'bridge', 'm3u'].forEach(t => {
+        document.getElementById(`sec-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
       });
-      document.getElementById('bar-tv').classList.toggle('hidden', tab !== 'tv');
-      document.getElementById('bar-yt').classList.toggle('hidden', tab !== 'yt');
+      document.getElementById('tv-controls').classList.toggle('hidden', tab !== 'tv');
+      document.getElementById('yt-controls').classList.toggle('hidden', tab !== 'yt');
     }
 
-    function openWhatsApp() {
-      window.open('https://web.whatsapp.com', '_blank', 'noopener');
+    function loadByPin() {
+      const pin = document.getElementById('pin-input').value.trim();
+      if (!pin) return;
+      localStorage.setItem('domeplay_pin', pin);
+      fetchM3U(`/api/proxy?type=m3u&pin=${encodeURIComponent(pin)}`);
+      switchTab('tv');
     }
 
-    function toggleFullscreen() {
-      const el = document.getElementById('player-container');
-      const isFs = document.fullscreenElement || document.webkitFullscreenElement;
-      if (!isFs) {
-        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
-      } else {
-        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    function loadByUrl() {
+      const url = document.getElementById('m3u-url-input').value.trim();
+      if (!url) return;
+      localStorage.setItem('domeplay_m3u', url);
+      fetchM3U(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
+      switchTab('tv');
+    }
+
+    async function fetchM3U(endpoint) {
+      const emptyEl = document.getElementById('tv-empty');
+      emptyEl.classList.remove('hidden');
+      emptyEl.textContent = 'Caricamento lista canali...';
+      try {
+        const res = await fetch(endpoint);
+        if (!res.ok) {
+          emptyEl.textContent = 'PIN non corretto o lista non impostata su Vercel.';
+          return;
+        }
+        const text = await res.text();
+        parseM3U(text);
+      } catch (e) {
+        emptyEl.textContent = 'Errore di connessione al server.';
       }
     }
 
-    // --- LOGICA PONTE TELEFONO -> TESLA ---
-    function startPhoneBridge() {
-      disconnectBridge();
-      const code = (localStorage.getItem('dp_pin') || String(Math.floor(1000 + Math.random() * 9000)));
-      const peerId = 'domeplay-bridge-' + code;
-      document.getElementById('bridge-phone-status').textContent = 'Connessione al ponte in corso...';
+    function parseM3U(text) {
+      const lines = text.split('\n');
+      const parsed = [];
+      let current = null;
 
-      peer = new Peer(peerId);
-      peer.on('open', () => {
-        bridgeMode = 'phone';
-        const box = document.getElementById('bridge-code-box');
-        box.textContent = code;
-        box.classList.remove('hidden');
-        document.getElementById('bridge-phone-status').textContent =
-          'Ponte attivo! Inserisci il codice ' + code + ' sullo schermo della Tesla. Puoi appoggiare il telefono.';
-        if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
-      });
-
-      peer.on('connection', (conn) => {
-        dataConn = conn;
-        document.getElementById('bridge-phone-status').textContent = 'Tesla collegata! In attesa di selezione canale dall\'auto...';
-        conn.on('data', (msg) => {
-          if (msg && msg.type === 'PLAY') {
-            playChannel(msg.name, msg.url);
-          } else if (msg && msg.type === 'STOP') {
-            stopAll(true);
-          }
-        });
-      });
-
-      peer.on('error', (err) => {
-        document.getElementById('bridge-phone-status').textContent = 'Errore ponte: ' + err.type;
-      });
-    }
-
-    function startFrameStreaming() {
-      if (frameTimer) clearInterval(frameTimer);
-      frameTimer = setInterval(() => {
-        if (bridgeMode !== 'phone' || !dataConn || !dataConn.open) return;
-        if (videoEl.readyState >= 2 && !videoEl.paused) {
-          try {
-            offCtx.drawImage(videoEl, 0, 0, offCanvas.width, offCanvas.height);
-            const frameData = offCanvas.toDataURL('image/jpeg', 0.55);
-            dataConn.send({ type: 'FRAME', img: frameData });
-          } catch (e) {}
+      for (let line of lines) {
+        line = line.trim();
+        if (!line) continue;
+        if (line.startsWith('#EXTINF:')) {
+          const nameMatch = line.split(',').pop().trim();
+          const groupMatch = line.match(/group-title="([^"]*)"/i);
+          const logoMatch = line.match(/tvg-logo="([^"]*)"/i);
+          current = {
+            name: nameMatch || 'Canale',
+            group: (groupMatch && groupMatch[1]) ? groupMatch[1] : 'Generale',
+            logo: (logoMatch && logoMatch[1]) ? logoMatch[1] : '',
+            url: ''
+          };
+        } else if (!line.startsWith('#') && current) {
+          current.url = line;
+          parsed.push(current);
+          current = null;
         }
-      }, 65); // ~15 fps fluidi e leggeri per l'Intel Atom
+      }
+
+      channels = parsed;
+      buildCategories();
+      renderChannels();
     }
 
-    function connectTeslaToBridge() {
-      const code = document.getElementById('join-code').value.trim();
-      if (!code) return alert('Inserisci il codice mostrato sul telefono.');
-      localStorage.setItem('dp_bridge_code', code);
-
-      disconnectBridge();
-      document.getElementById('bridge-car-status').textContent = 'Collegamento al telefono in corso...';
-
-      peer = new Peer();
-      peer.on('open', () => {
-        const conn = peer.connect('domeplay-bridge-' + code, { reliable: false });
-        conn.on('open', () => {
-          dataConn = conn;
-          bridgeMode = 'car';
-          document.getElementById('bridge-car-status').textContent =
-            'Collegato al telefono! Ora tocca TV Live e scegli i canali direttamente da qui.';
-          switchTab('tv');
-        });
-        conn.on('data', (msg) => {
-          if (msg && msg.type === 'FRAME') {
-            const img = new Image();
-            img.onload = () => {
-              bridgeCtx.drawImage(img, 0, 0, bridgeCanvas.width, bridgeCanvas.height);
-            };
-            img.src = msg.img;
-          }
-        });
-        conn.on('close', () => {
-          document.getElementById('bridge-car-status').textContent = 'Connessione con il telefono interrotta.';
-        });
+    function buildCategories() {
+      const catBar = document.getElementById('cat-bar');
+      const groups = ['Tutti', ...new Set(channels.map(c => c.group))];
+      catBar.innerHTML = '';
+      groups.forEach(g => {
+        const btn = document.createElement('button');
+        btn.className = `cat-btn ${g === currentCat ? 'active' : ''}`;
+        btn.textContent = g;
+        btn.onclick = () => {
+          currentCat = g;
+          buildCategories();
+          renderChannels();
+        };
+        catBar.appendChild(btn);
       });
     }
 
-    function disconnectBridge() {
-      if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
-      if (dataConn) { dataConn.close(); dataConn = null; }
-      if (peer) { peer.destroy(); peer = null; }
-      bridgeMode = 'none';
-      document.getElementById('bridge-code-box').classList.add('hidden');
-      document.getElementById('bridge-phone-status').textContent = '';
-      document.getElementById('bridge-car-status').textContent = '';
-    }
-
-    // --- GESTIONE CANALI & PLAYER ---
     function toggleSD() {
       onlySD = !onlySD;
-      localStorage.setItem('dp_only_sd', onlySD ? '1' : '0');
-      updateFilterButtons();
+      document.getElementById('btn-sd').textContent = `Solo SD: ${onlySD ? 'ON' : 'OFF'}`;
+      document.getElementById('btn-sd').classList.toggle('active', onlySD);
       renderChannels();
     }
 
     function toggleFavFilter() {
       onlyFav = !onlyFav;
-      updateFilterButtons();
+      document.getElementById('btn-fav').textContent = `★ Preferiti: ${onlyFav ? 'ON' : 'OFF'}`;
+      document.getElementById('btn-fav').classList.toggle('active', onlyFav);
       renderChannels();
     }
 
-    function updateFilterButtons() {
-      const btnSd = document.getElementById('btn-sd');
-      btnSd.textContent = onlySD ? 'Solo SD: ON' : 'Solo SD: OFF';
-      btnSd.classList.toggle('sd-on', onlySD);
-
-      const btnFav = document.getElementById('btn-fav');
-      btnFav.textContent = onlyFav ? '★ Preferiti: ON' : '★ Preferiti: OFF';
-      btnFav.classList.toggle('active', onlyFav);
-    }
-
-    function toggleFavorite(e, url) {
+    function toggleFav(e, name) {
       e.stopPropagation();
-      favorites = favorites.includes(url) ? favorites.filter(f => f !== url) : [...favorites, url];
-      localStorage.setItem('dp_favs', JSON.stringify(favorites));
-      renderChannels();
-    }
-
-    async function unlockWithPin() {
-      const pin = document.getElementById('pin-input').value.trim();
-      if (!pin) return alert('Inserisci il PIN.');
-      localStorage.setItem('dp_pin', pin);
-      localStorage.removeItem('dp_m3u_url');
-      await fetchProtectedM3U(pin);
-      switchTab('tv');
-    }
-
-    async function fetchProtectedM3U(pin) {
-      const grid = document.getElementById('channel-grid');
-      grid.innerHTML = '<div class="empty-msg">Caricamento lista privata in corso...</div>';
-      try {
-        const res = await fetch(`/api/proxy?type=m3u&pin=${encodeURIComponent(pin)}`);
-        if (!res.ok) {
-          localStorage.removeItem('dp_pin');
-          grid.innerHTML = '<div class="empty-msg">PIN non corretto o lista non impostata su Vercel.</div>';
-          return;
-        }
-        loadPlaylistText(await res.text());
-      } catch (err) {
-        grid.innerHTML = '<div class="empty-msg">Errore di rete durante il caricamento.</div>';
+      if (favorites.includes(name)) {
+        favorites = favorites.filter(f => f !== name);
+      } else {
+        favorites.push(name);
       }
-    }
-
-    function loadPlaylistText(content) {
-      allChannels = parseM3U(content);
-      selectedGroup = '';
-      renderCategoryButtons();
+      localStorage.setItem('domeplay_favs', JSON.stringify(favorites));
       renderChannels();
-    }
-
-    function renderCategoryButtons() {
-      const strip = document.getElementById('cat-strip');
-      strip.innerHTML = '';
-      if (!allChannels.length) return;
-
-      const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
-      groups.forEach(g => {
-        const btn = document.createElement('button');
-        btn.className = 'cat-btn' + (selectedGroup === g ? ' active' : '');
-        btn.textContent = g;
-        btn.onclick = () => {
-          selectedGroup = (selectedGroup === g) ? '' : g;
-          renderCategoryButtons();
-          renderChannels();
-        };
-        strip.appendChild(btn);
-      });
-    }
-
-    function loadM3UFile(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const content = e.target.result;
-        loadPlaylistText(content);
-        try {
-          localStorage.setItem('dp_m3u_content', content);
-          localStorage.removeItem('dp_m3u_url');
-          localStorage.removeItem('dp_pin');
-        } catch (err) {}
-        switchTab('tv');
-      };
-      reader.readAsText(file);
-    }
-
-    async function saveAndLoadM3U() {
-      const url = document.getElementById('m3u-url').value.trim();
-      if (!url) return alert('Inserisci un link M3U valido.');
-      localStorage.setItem('dp_m3u_url', url);
-      localStorage.removeItem('dp_m3u_content');
-      localStorage.removeItem('dp_pin');
-      await fetchM3U(url);
-      switchTab('tv');
-    }
-
-    function clearM3U() {
-      ['dp_m3u_url', 'dp_m3u_content', 'dp_pin'].forEach(k => localStorage.removeItem(k));
-      allChannels = [];
-      selectedGroup = '';
-      document.getElementById('m3u-url').value = '';
-      document.getElementById('pin-input').value = '';
-      renderCategoryButtons();
-      renderChannels();
-    }
-
-    async function fetchM3U(url) {
-      const grid = document.getElementById('channel-grid');
-      grid.innerHTML = '<div class="empty-msg">Caricamento canali in corso...</div>';
-      try {
-        let res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(url)}`);
-        if (!res.ok) res = await fetch(url);
-        if (!res.ok) throw new Error('Errore HTTP ' + res.status);
-        loadPlaylistText(await res.text());
-      } catch (err) {
-        grid.innerHTML = '<div class="empty-msg">Impossibile scaricare la lista. Verifica che il link M3U sia attivo.</div>';
-      }
-    }
-
-    function parseM3U(content) {
-      const lines = content.split(/\r?\n/);
-      const list = [];
-      let currentName = '';
-      let currentGroup = '';
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (line.startsWith('#EXTINF:')) {
-          const commaIdx = line.lastIndexOf(',');
-          currentName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : 'Canale';
-          const groupMatch = line.match(/group-title="([^"]*)"/i);
-          currentGroup = groupMatch ? groupMatch[1].trim() : 'Altro';
-        } else if (line && !line.startsWith('#')) {
-          list.push({ name: currentName || 'Canale ' + (list.length + 1), group: currentGroup || 'Altro', url: line });
-          currentName = '';
-          currentGroup = '';
-        }
-      }
-      return list;
     }
 
     function renderChannels() {
-      const grid = document.getElementById('channel-grid');
-      const query = document.getElementById('search-input').value.toLowerCase().trim();
+      const grid = document.getElementById('tv-grid');
+      const emptyEl = document.getElementById('tv-empty');
+      const q = document.getElementById('tv-search').value.toLowerCase().trim();
 
-      if (!allChannels.length) {
-        grid.innerHTML = '<div class="empty-msg">Nessuna lista attiva. Tocca <strong>⚙️ Lista M3U</strong> per sbloccare con PIN.</div>';
-        return;
-      }
-
-      if (!selectedGroup && !query && !onlyFav) {
-        grid.innerHTML = '<div class="empty-msg">Tocca una <strong>categoria</strong> qui sopra (oppure scrivi nella barra di ricerca) per vedere i canali.</div>';
-        return;
-      }
-
-      const filtered = allChannels.filter(ch => {
-        if (selectedGroup && ch.group !== selectedGroup) return false;
-        if (query && !ch.name.toLowerCase().includes(query)) return false;
-        if (onlySD && !/\bsd\b/i.test(ch.name)) return false;
-        if (onlyFav && !favorites.includes(ch.url)) return false;
+      const filtered = channels.filter(c => {
+        if (currentCat !== 'Tutti' && c.group !== currentCat) return false;
+        if (onlyFav && !favorites.includes(c.name)) return false;
+        if (onlySD && /\b(hd|fhd|4k|uhd|1080p)\b/i.test(c.name)) return false;
+        if (q && !c.name.toLowerCase().includes(q) && !c.group.toLowerCase().includes(q)) return false;
         return true;
       });
 
-      if (!filtered.length) {
-        grid.innerHTML = '<div class="empty-msg">Nessun canale trovato.</div>';
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        emptyEl.classList.remove('hidden');
+        emptyEl.textContent = 'Nessun canale trovato con questi filtri.';
         return;
       }
+      emptyEl.classList.add('hidden');
 
-      grid.innerHTML = '';
-      filtered.slice(0, 120).forEach(ch => {
-        const btn = document.createElement('button');
-        btn.className = 'ch-btn' + (ch.url === currentStreamUrl ? ' playing' : '');
-        const isSD = /\bsd\b/i.test(ch.name);
-        const isFav = favorites.includes(ch.url);
-        btn.innerHTML = `
-          <div class="ch-name">${escapeHtml(ch.name)}</div>
-          <div class="ch-tag">
-            ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
-            <span>${escapeHtml(ch.group)}</span> • 
-            <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
+      filtered.slice(0, 200).forEach(ch => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const isFav = favorites.includes(ch.name);
+        card.innerHTML = `
+          <div class="card-top">
+            ${ch.logo ? `<img class="card-logo" src="${ch.logo}" onerror="this.style.display='none'" />` : `<div class="card-logo">📺</div>`}
+            <span class="fav-star ${isFav ? 'active' : ''}" onclick="toggleFav(event, '${ch.name.replace(/'/g, "\\'")}')">★</span>
+          </div>
+          <div>
+            <div class="card-title">${ch.name}</div>
+            <div class="card-sub">${ch.group}</div>
           </div>
         `;
-        btn.onclick = () => playChannel(ch.name, ch.url);
-        grid.appendChild(btn);
+        card.onclick = () => selectChannel(ch);
+        grid.appendChild(card);
       });
     }
 
-    function playChannel(name, url) {
-      currentStreamUrl = url;
-      renderChannels();
-
-      // Se siamo sulla Tesla collegata al Ponte, inviamo solo il comando al telefono!
+    function selectChannel(ch) {
+      // Se siamo in Auto collegati al telefono, invia il comando touch al telefono
       if (bridgeMode === 'car' && dataConn && dataConn.open) {
-        stopAll(false);
-        videoEl.classList.add('hidden');
-        ytFrame.classList.add('hidden');
-        bridgeCanvas.classList.remove('hidden');
-        npTitle.textContent = `${name} (Via Ponte Telefono)`;
-        dataConn.send({ type: 'PLAY', name, url });
+        dataConn.send({ action: 'playChannel', channel: ch });
+        npTitle.textContent = `Auto -> ${ch.name}`;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
+      playChannel(ch);
+    }
 
-      stopAll(false);
+    function playChannel(ch) {
+      stopAll(true);
       ytFrame.classList.add('hidden');
       bridgeCanvas.classList.add('hidden');
       videoEl.classList.remove('hidden');
-      npTitle.textContent = `Caricamento: ${name}...`;
+      npTitle.textContent = ch.name;
 
-      const streamUrl = url.startsWith('http://')
-        ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
-        : url;
+      const streamUrl = ch.url.startsWith('http://')
+        ? `/api/proxy?type=stream&url=${encodeURIComponent(ch.url)}`
+        : ch.url;
 
-      videoEl.onerror = () => {
-        npTitle.textContent = `${name} — Errore flusso`;
-      };
-
-      videoEl.onplaying = () => {
-        npTitle.textContent = name;
-        if (bridgeMode === 'phone') startFrameStreaming();
-      };
-
-      if (Hls.isSupported() && !url.endsWith('.mp4')) {
-        hls = new Hls({
-          maxBufferLength: 10,
-          maxMaxBufferLength: 20,
-          enableWorker: true,
-          lowLatencyMode: false
-        });
+      if (Hls.isSupported() && (streamUrl.includes('.m3u8') || ch.url.includes('.m3u8'))) {
+        hls = new Hls();
         hls.loadSource(streamUrl);
         hls.attachMedia(videoEl);
         hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
-        hls.on(Hls.Events.ERROR, (event, data) => {
-          if (data.fatal) {
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
-            else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
-            else npTitle.textContent = `${name} — Errore (${data.details})`;
-          }
-        });
       } else {
         videoEl.src = streamUrl;
         videoEl.play().catch(() => {});
       }
+
+      if (bridgeMode === 'phone') startFrameStreaming();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    // RICERCA E RIPRODUZIONE YOUTUBE
     async function searchYouTube() {
-      const raw = document.getElementById('yt-query').value.trim();
-      if (!raw) return;
+      const input = document.getElementById('yt-search').value.trim();
+      const resultsBox = document.getElementById('yt-results');
+      if (!input) return;
 
-      const directId = extractYouTubeId(raw);
+      const directId = extractYouTubeId(input);
       if (directId) {
         playYouTubeVideo(directId, 'Video YouTube');
         return;
       }
 
-      const resultsBox = document.getElementById('yt-results');
-      resultsBox.innerHTML = '<div class="empty-msg">Ricerca su YouTube in corso...</div>';
-
+      resultsBox.innerHTML = '<div class="empty-msg">Ricerca in corso...</div>';
       try {
-        const res = await fetch(`/api/proxy?type=yt&q=${encodeURIComponent(raw)}`);
-        if (!res.ok) throw new Error('Errore ricerca');
+        const res = await fetch(`/api/proxy?type=yt&q=${encodeURIComponent(input)}`);
         const data = await res.json();
         const items = data.items || [];
+        resultsBox.innerHTML = '';
 
-        if (!items.length) {
-          resultsBox.innerHTML = '<div class="empty-msg">Nessun video trovato per questa ricerca.</div>';
+        if (items.length === 0) {
+          resultsBox.innerHTML = '<div class="empty-msg">Nessun video trovato.</div>';
           return;
         }
 
-        resultsBox.innerHTML = '';
         items.forEach(item => {
-          const card = document.createElement('button');
-          card.className = 'yt-card';
+          const card = document.createElement('div');
+          card.className = 'card';
           card.innerHTML = `
-            <img class="yt-thumb" src="${item.thumb}" loading="lazy" alt="" />
-            <div class="yt-info">
-              <div class="yt-title">${escapeHtml(item.title)}</div>
-              <div class="yt-author">${escapeHtml(item.author)}</div>
-            </div>
+            <img class="yt-thumb" src="${item.thumb}" alt="" />
+            <div class="card-title">${item.title}</div>
+            <div class="card-sub">${item.author}</div>
           `;
           card.onclick = () => playYouTubeVideo(item.id, item.title);
           resultsBox.appendChild(card);
         });
       } catch (e) {
-        resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova tra qualche secondo oppure incolla il link diretto del video.</div>';
+        resultsBox.innerHTML = '<div class="empty-msg">Errore durante la ricerca. Riprova tra qualche secondo oppure incolla il link diretto.</div>';
       }
     }
-    
+
     function playYouTubeVideo(id, title) {
       stopAll(true);
       videoEl.classList.add('hidden');
       bridgeCanvas.classList.add('hidden');
       ytFrame.classList.remove('hidden');
-      ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
+      ytFrame.src = `https://www.youtube.com/embed/${id}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
       npTitle.textContent = title;
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -690,7 +576,7 @@
       return match ? match[1] : null;
     }
 
-    function stopAll(clearSaved = true) {
+    function stopAll(keepBridge = false) {
       if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
       if (hls) { hls.destroy(); hls = null; }
       videoEl.onerror = null;
@@ -699,18 +585,117 @@
       videoEl.removeAttribute('src');
       videoEl.load();
       ytFrame.src = '';
-      if (clearSaved) {
-        if (bridgeMode === 'car' && dataConn && dataConn.open) {
-          dataConn.send({ type: 'STOP' });
-        }
-        currentStreamUrl = '';
-        npTitle.textContent = 'Riproduzione fermata';
-        renderChannels();
+      if (!keepBridge) npTitle.textContent = 'Pronto';
+    }
+
+    function toggleFullscreen() {
+      const box = document.getElementById('player-box');
+      if (!document.fullscreenElement) {
+        if (box.requestFullscreen) box.requestFullscreen();
+        else if (videoEl.webkitEnterFullscreen) videoEl.webkitEnterFullscreen();
+      } else {
+        document.exitFullscreen();
       }
     }
 
-    function escapeHtml(str) {
-      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    function shareWhatsApp() {
+      const url = window.location.href;
+      window.open(`https://wa.me/?text=${encodeURIComponent('Apri DomePlay: ' + url)}`, '_blank');
+    }
+
+    // PONTE WEBRTC (TELEFONO -> TESLA)
+    function startBridgePhone() {
+      stopBridge();
+      const room = document.getElementById('room-code').value.trim() || '2305';
+      const statusEl = document.getElementById('bridge-status');
+      bridgeMode = 'phone';
+      statusEl.textContent = 'Avvio ponte su telefono...';
+
+      peer = new Peer(`domeplay-phone-${room}`);
+      peer.on('open', () => {
+        statusEl.textContent = `Telefono pronto (Stanza ${room}). Ora premi "2. Ricevi su Auto" sulla Tesla.`;
+      });
+      peer.on('connection', conn => {
+        dataConn = conn;
+        statusEl.textContent = 'Auto collegata! Puoi cambiare canale direttamente dallo schermo Tesla.';
+        conn.on('data', msg => {
+          if (msg && msg.action === 'playChannel' && msg.channel) {
+            playChannel(msg.channel);
+          }
+        });
+        if (videoEl.captureStream) {
+          const stream = videoEl.captureStream(24);
+          mediaCall = peer.call(`domeplay-car-${room}`, stream);
+        }
+      });
+      peer.on('error', err => {
+        statusEl.textContent = `Errore ponte: ${err.type}`;
+      });
+    }
+
+    function startBridgeCar() {
+      stopBridge();
+      const room = document.getElementById('room-code').value.trim() || '2305';
+      const statusEl = document.getElementById('bridge-status');
+      bridgeMode = 'car';
+      statusEl.textContent = 'Connessione al telefono in corso...';
+
+      peer = new Peer(`domeplay-car-${room}`);
+      peer.on('open', () => {
+        dataConn = peer.connect(`domeplay-phone-${room}`);
+        dataConn.on('open', () => {
+          statusEl.textContent = 'Collegato al telefono! Tocca un canale TV qui sotto per avviarlo.';
+          switchTab('tv');
+        });
+      });
+
+      peer.on('call', call => {
+        mediaCall = call;
+        call.answer();
+        call.on('stream', remoteStream => {
+          ytFrame.classList.add('hidden');
+          videoEl.classList.add('hidden');
+          bridgeCanvas.classList.remove('hidden');
+
+          const hiddenVid = document.createElement('video');
+          hiddenVid.srcObject = remoteStream;
+          hiddenVid.muted = true;
+          hiddenVid.playsInline = true;
+          hiddenVid.play();
+
+          const ctx = bridgeCanvas.getContext('2d');
+          bridgeCanvas.width = 854;
+          bridgeCanvas.height = 480;
+          if (frameTimer) clearInterval(frameTimer);
+          frameTimer = setInterval(() => {
+            if (hiddenVid.readyState >= 2) {
+              ctx.drawImage(hiddenVid, 0, 0, bridgeCanvas.width, bridgeCanvas.height);
+            }
+          }, 40);
+        });
+      });
+
+      peer.on('error', err => {
+        statusEl.textContent = `Errore connessione Auto: ${err.type}`;
+      });
+    }
+
+    function startFrameStreaming() {
+      const room = document.getElementById('room-code').value.trim() || '2305';
+      if (peer && videoEl.captureStream) {
+        const stream = videoEl.captureStream(24);
+        mediaCall = peer.call(`domeplay-car-${room}`, stream);
+      }
+    }
+
+    function stopBridge() {
+      if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
+      if (mediaCall) { mediaCall.close(); mediaCall = null; }
+      if (dataConn) { dataConn.close(); dataConn = null; }
+      if (peer) { peer.destroy(); peer = null; }
+      bridgeMode = null;
+      bridgeCanvas.classList.add('hidden');
+      document.getElementById('bridge-status').textContent = 'Stato ponte: Non connesso';
     }
   </script>
 </body>
