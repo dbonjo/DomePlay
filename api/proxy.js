@@ -11,12 +11,12 @@ export default async function handler(req, res) {
     if (type === 'm3u') {
       let targetUrl = url;
       if (pin) {
-        const expectedPin = process.env.DOMEPLAY_PIN || '2305';
-        if (pin !== expectedPin) {
-          return res.status(401).json({ error: 'PIN non valido' });
-        }
-        targetUrl = process.env.M3U_URL;
-      }
+    const expectedPin = process.env.DOMEPLAY_PIN || process.env.SECRET_PIN || process.env.PIN || '2305';
+    if (pin !== expectedPin) {
+      return res.status(401).json({ error: 'PIN non valido' });
+    }
+    targetUrl = process.env.M3U_URL || process.env.PLAYLIST_URL || process.env.IPTV_URL || process.env.M3U;
+  }
       if (!targetUrl) return res.status(400).json({ error: 'URL M3U mancante' });
 
       const response = await fetch(targetUrl, {
