@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DomePlay</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #0c0d10;
@@ -26,13 +27,14 @@
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     button, .file-label {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
-      padding: 10px 14px; border-radius: 10px; font-size: 0.98rem; font-weight: 600;
+      padding: 10px 14px; border-radius: 10px; font-size: 0.95rem; font-weight: 600;
       cursor: pointer; min-height: 46px;
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
     button:active, button:hover, .file-label:hover { background: var(--card-hover); }
     button.active, .file-label.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.wa-btn { background: #15803d; border-color: #16a34a; color: #fff; }
+    button.bridge-btn { background: #6d28d9; border-color: #8b5cf6; color: #fff; }
     button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
     .top-search-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
@@ -50,7 +52,7 @@
     }
     .player-wrap:fullscreen { max-height: 100vh; border-radius: 0; border: 0; }
     .player-wrap:-webkit-full-screen { max-height: 100vh; border-radius: 0; border: 0; }
-    video, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
+    video, iframe, canvas { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
 
     .now-playing {
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -98,6 +100,7 @@
     .box-panel p { color: var(--muted); font-size: 0.9rem; margin-bottom: 12px; line-height: 1.4; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .empty-msg { color: var(--muted); text-align: center; padding: 24px 12px; font-size: 0.95rem; grid-column: 1 / -1; }
+    .code-badge { font-size: 1.3rem; font-weight: 800; letter-spacing: 3px; background: #000; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); color: #38bdf8; }
   </style>
 </head>
 <body>
@@ -107,6 +110,7 @@
     <div class="nav-btns">
       <button id="tab-tv" class="active" onclick="switchTab('tv')">📺 TV Live</button>
       <button id="tab-yt" onclick="switchTab('yt')">🎬 YouTube</button>
+      <button id="tab-bridge" class="bridge-btn" onclick="switchTab('bridge')">📲 Ponte Auto</button>
       <button id="tab-cfg" onclick="switchTab('cfg')">⚙️ Lista M3U</button>
       <button class="wa-btn" onclick="openWhatsApp()">💬 WhatsApp</button>
     </div>
@@ -125,6 +129,7 @@
 
   <div id="player-container" class="player-wrap">
     <video id="tv-video" controls playsinline webkit-playsinline autoplay></video>
+    <canvas id="bridge-canvas" class="hidden" width="640" height="360"></canvas>
     <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   </div>
 
@@ -144,6 +149,30 @@
   <section id="sec-yt" class="hidden">
     <div id="yt-results" class="yt-grid">
       <div class="empty-msg">Digita cosa vuoi vedere nella barra qui sopra e premi <strong>🔍 Cerca</strong>.</div>
+    </div>
+  </section>
+
+  <!-- SEZIONE PONTE TELEFONO -> TESLA -->
+  <section id="sec-bridge" class="hidden">
+    <div class="box-panel">
+      <h3>Passo 1 — Sul tuo Oppo Reno2 (Modalità Ponte)</h3>
+      <p>Avvia il ponte sul telefono collegato in hotspot con la Tesla. Il telefono decodifica i canali e li invia all'auto senza blocchi in marcia.</p>
+      <div class="row" style="margin-bottom: 10px;">
+        <button class="bridge-btn" onclick="startPhoneBridge()">📲 Avvia Ponte su questo Telefono</button>
+        <span id="bridge-code-box" class="code-badge hidden">----</span>
+      </div>
+      <p id="bridge-phone-status" style="color: #38bdf8; margin-bottom: 0;"></p>
+    </div>
+
+    <div class="box-panel">
+      <h3>Passo 2 — Sullo schermo della Tesla (Telecomando Touch)</h3>
+      <p>Inserisci il codice a 4 cifre mostrato sul telefono. Potrai cambiare canale toccando direttamente lo schermo della Tesla.</p>
+      <div class="row">
+        <input type="text" id="join-code" placeholder="Codice 4 cifre (es. 2305)" inputmode="numeric" maxlength="6" />
+        <button class="active" onclick="connectTeslaToBridge()">🚗 Collega Tesla al Telefono</button>
+        <button onclick="disconnectBridge()" style="border-color: var(--accent-red); color: #fca5a5;">Scollega</button>
+      </div>
+      <p id="bridge-car-status" style="color: #22c55e; margin-top: 10px; margin-bottom: 0;"></p>
     </div>
   </section>
 
@@ -183,7 +212,19 @@
     let currentStreamUrl = '';
     let hls = null;
 
+    // Variabili Ponte WebRTC (Telefono <-> Tesla)
+    let peer = null;
+    let dataConn = null;
+    let bridgeMode = 'none'; // 'phone' | 'car' | 'none'
+    let frameTimer = null;
+    const offCanvas = document.createElement('canvas');
+    offCanvas.width = 480;
+    offCanvas.height = 270;
+    const offCtx = offCanvas.getContext('2d');
+
     const videoEl = document.getElementById('tv-video');
+    const bridgeCanvas = document.getElementById('bridge-canvas');
+    const bridgeCtx = bridgeCanvas.getContext('2d');
     const ytFrame = document.getElementById('yt-frame');
     const npTitle = document.getElementById('np-title');
 
@@ -192,6 +233,9 @@
 
       const urlPin = new URLSearchParams(window.location.search).get('pin');
       if (urlPin) localStorage.setItem('dp_pin', urlPin);
+
+      const savedBridgeCode = localStorage.getItem('dp_bridge_code');
+      if (savedBridgeCode) document.getElementById('join-code').value = savedBridgeCode;
 
       const savedPin = localStorage.getItem('dp_pin');
       const cachedRaw = localStorage.getItem('dp_m3u_content');
@@ -207,12 +251,12 @@
         fetchM3U(savedUrl);
       } else {
         document.getElementById('channel-grid').innerHTML =
-          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per sbloccare con PIN o inserire un link.</div>';
+          '<div class="empty-msg">Nessuna lista caricata. Tocca <strong>⚙️ Lista M3U</strong> in alto per sbloccare con PIN.</div>';
       }
     });
 
     function switchTab(tab) {
-      ['tv', 'yt', 'cfg'].forEach(t => {
+      ['tv', 'yt', 'bridge', 'cfg'].forEach(t => {
         document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
         document.getElementById('tab-' + t).classList.toggle('active', t === tab);
       });
@@ -228,22 +272,107 @@
       const el = document.getElementById('player-container');
       const isFs = document.fullscreenElement || document.webkitFullscreenElement;
       if (!isFs) {
-        if (el.requestFullscreen) {
-          el.requestFullscreen().catch(() => {});
-        } else if (el.webkitRequestFullscreen) {
-          el.webkitRequestFullscreen();
-        } else if (videoEl.webkitEnterFullscreen) {
-          videoEl.webkitEnterFullscreen();
-        }
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
       } else {
-        if (document.exitFullscreen) {
-          document.exitFullscreen().catch(() => {});
-        } else if (document.webkitExitFullscreen) {
-          document.webkitExitFullscreen();
-        }
+        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
       }
     }
 
+    // --- LOGICA PONTE TELEFONO -> TESLA ---
+    function startPhoneBridge() {
+      disconnectBridge();
+      const code = (localStorage.getItem('dp_pin') || String(Math.floor(1000 + Math.random() * 9000)));
+      const peerId = 'domeplay-bridge-' + code;
+      document.getElementById('bridge-phone-status').textContent = 'Connessione al ponte in corso...';
+
+      peer = new Peer(peerId);
+      peer.on('open', () => {
+        bridgeMode = 'phone';
+        const box = document.getElementById('bridge-code-box');
+        box.textContent = code;
+        box.classList.remove('hidden');
+        document.getElementById('bridge-phone-status').textContent =
+          'Ponte attivo! Inserisci il codice ' + code + ' sullo schermo della Tesla. Puoi appoggiare il telefono.';
+        if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {});
+      });
+
+      peer.on('connection', (conn) => {
+        dataConn = conn;
+        document.getElementById('bridge-phone-status').textContent = 'Tesla collegata! In attesa di selezione canale dall\'auto...';
+        conn.on('data', (msg) => {
+          if (msg && msg.type === 'PLAY') {
+            playChannel(msg.name, msg.url);
+          } else if (msg && msg.type === 'STOP') {
+            stopAll(true);
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('bridge-phone-status').textContent = 'Errore ponte: ' + err.type;
+      });
+    }
+
+    function startFrameStreaming() {
+      if (frameTimer) clearInterval(frameTimer);
+      frameTimer = setInterval(() => {
+        if (bridgeMode !== 'phone' || !dataConn || !dataConn.open) return;
+        if (videoEl.readyState >= 2 && !videoEl.paused) {
+          try {
+            offCtx.drawImage(videoEl, 0, 0, offCanvas.width, offCanvas.height);
+            const frameData = offCanvas.toDataURL('image/jpeg', 0.55);
+            dataConn.send({ type: 'FRAME', img: frameData });
+          } catch (e) {}
+        }
+      }, 65); // ~15 fps fluidi e leggeri per l'Intel Atom
+    }
+
+    function connectTeslaToBridge() {
+      const code = document.getElementById('join-code').value.trim();
+      if (!code) return alert('Inserisci il codice mostrato sul telefono.');
+      localStorage.setItem('dp_bridge_code', code);
+
+      disconnectBridge();
+      document.getElementById('bridge-car-status').textContent = 'Collegamento al telefono in corso...';
+
+      peer = new Peer();
+      peer.on('open', () => {
+        const conn = peer.connect('domeplay-bridge-' + code, { reliable: false });
+        conn.on('open', () => {
+          dataConn = conn;
+          bridgeMode = 'car';
+          document.getElementById('bridge-car-status').textContent =
+            'Collegato al telefono! Ora tocca TV Live e scegli i canali direttamente da qui.';
+          switchTab('tv');
+        });
+        conn.on('data', (msg) => {
+          if (msg && msg.type === 'FRAME') {
+            const img = new Image();
+            img.onload = () => {
+              bridgeCtx.drawImage(img, 0, 0, bridgeCanvas.width, bridgeCanvas.height);
+            };
+            img.src = msg.img;
+          }
+        });
+        conn.on('close', () => {
+          document.getElementById('bridge-car-status').textContent = 'Connessione con il telefono interrotta.';
+        });
+      });
+    }
+
+    function disconnectBridge() {
+      if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
+      if (dataConn) { dataConn.close(); dataConn = null; }
+      if (peer) { peer.destroy(); peer = null; }
+      bridgeMode = 'none';
+      document.getElementById('bridge-code-box').classList.add('hidden');
+      document.getElementById('bridge-phone-status').textContent = '';
+      document.getElementById('bridge-car-status').textContent = '';
+    }
+
+    // --- GESTIONE CANALI & PLAYER ---
     function toggleSD() {
       onlySD = !onlySD;
       localStorage.setItem('dp_only_sd', onlySD ? '1' : '0');
@@ -443,13 +572,25 @@
     }
 
     function playChannel(name, url) {
+      currentStreamUrl = url;
+      renderChannels();
+
+      // Se siamo sulla Tesla collegata al Ponte, inviamo solo il comando al telefono!
+      if (bridgeMode === 'car' && dataConn && dataConn.open) {
+        stopAll(false);
+        videoEl.classList.add('hidden');
+        ytFrame.classList.add('hidden');
+        bridgeCanvas.classList.remove('hidden');
+        npTitle.textContent = `${name} (Via Ponte Telefono)`;
+        dataConn.send({ type: 'PLAY', name, url });
+        return;
+      }
+
       stopAll(false);
       ytFrame.classList.add('hidden');
+      bridgeCanvas.classList.add('hidden');
       videoEl.classList.remove('hidden');
-
-      currentStreamUrl = url;
       npTitle.textContent = `Caricamento: ${name}...`;
-      renderChannels();
 
       const streamUrl = url.startsWith('http://')
         ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
@@ -461,6 +602,7 @@
 
       videoEl.onplaying = () => {
         npTitle.textContent = name;
+        if (bridgeMode === 'phone') startFrameStreaming();
       };
 
       if (Hls.isSupported() && !url.endsWith('.mp4')) {
@@ -475,13 +617,9 @@
         hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
         hls.on(Hls.Events.ERROR, (event, data) => {
           if (data.fatal) {
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-              hls.startLoad();
-            } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-              hls.recoverMediaError();
-            } else {
-              npTitle.textContent = `${name} — Errore (${data.details})`;
-            }
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+            else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+            else npTitle.textContent = `${name} — Errore (${data.details})`;
           }
         });
       } else {
@@ -536,6 +674,7 @@
     function playYouTubeVideo(id, title) {
       stopAll(true);
       videoEl.classList.add('hidden');
+      bridgeCanvas.classList.add('hidden');
       ytFrame.classList.remove('hidden');
       ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
       npTitle.textContent = title;
@@ -549,6 +688,7 @@
     }
 
     function stopAll(clearSaved = true) {
+      if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
       if (hls) { hls.destroy(); hls = null; }
       videoEl.onerror = null;
       videoEl.onplaying = null;
@@ -557,6 +697,9 @@
       videoEl.load();
       ytFrame.src = '';
       if (clearSaved) {
+        if (bridgeMode === 'car' && dataConn && dataConn.open) {
+          dataConn.send({ type: 'STOP' });
+        }
         currentStreamUrl = '';
         npTitle.textContent = 'Riproduzione fermata';
         renderChannels();
