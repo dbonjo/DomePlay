@@ -216,6 +216,15 @@
     let bridgeMode = null; // 'phone' | 'car'
     let remoteVideoEl = null;
 
+    const peerConfig = {
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
     const videoEl = document.getElementById('tv-video');
     const canvasEl = document.getElementById('tv-canvas');
     const ctx = canvasEl.getContext('2d', { alpha: false });
@@ -505,7 +514,6 @@
     }
 
     function selectChannel(name, url) {
-      // Se siamo in Auto collegati all'Oppo, invia il comando di cambio canale al telefono
       if (bridgeMode === 'car' && dataConn && dataConn.open) {
         dataConn.send({ action: 'playChannel', name, url });
         currentStreamUrl = url;
@@ -543,7 +551,6 @@
 
       videoEl.onplaying = () => {
         npTitle.textContent = name;
-        if (bridgeMode === 'phone') sendStreamToCar();
       };
 
       if (isNativeHLS) {
@@ -661,7 +668,7 @@
       bridgeMode = 'phone';
       statusEl.textContent = 'Avvio ponte su Oppo in corso...';
 
-      peer = new Peer(`domeplay-oppo-${room}`);
+      peer = new Peer(`domeplay-oppo-${room}`, peerConfig);
       peer.on('open', () => {
         statusEl.textContent = `Oppo pronto (Stanza ${room}). Ora premi "2. Ricevi su Auto" dallo schermo dell'auto.`;
       });
@@ -673,21 +680,19 @@
             playChannel(msg.name, msg.url);
           }
         });
-        sendStreamToCar();
+      });
+      peer.on('call', call => {
+        mediaCall = call;
+        const stream = canvasEl.captureStream ? canvasEl.captureStream(25) : null;
+        if (stream) {
+          call.answer(stream);
+        } else {
+          call.answer();
+        }
       });
       peer.on('error', err => {
         statusEl.textContent = `Errore ponte Oppo: ${err.type}`;
       });
-    }
-
-    function sendStreamToCar() {
-      const room = document.getElementById('bridge-room').value.trim() || '2305';
-      if (!peer) return;
-      const stream = canvasEl.captureStream ? canvasEl.captureStream(25) : (videoEl.captureStream ? videoEl.captureStream(25) : null);
-      if (stream) {
-        if (mediaCall) mediaCall.close();
-        mediaCall = peer.call(`domeplay-car-${room}`, stream);
-      }
     }
 
     function startBridgeCar() {
@@ -697,28 +702,28 @@
       bridgeMode = 'car';
       statusEl.textContent = 'Connessione all\'Oppo in corso...';
 
-      peer = new Peer(`domeplay-car-${room}`);
+      peer = new Peer(`domeplay-car-${room}`, peerConfig);
       peer.on('open', () => {
         dataConn = peer.connect(`domeplay-oppo-${room}`);
         dataConn.on('open', () => {
-          statusEl.textContent = 'Collegato all\'Oppo! Scegli un canale TV qui sotto.';
+          statusEl.textContent = 'Collegato all\'Oppo! Avvio flusso video...';
+          const dummyStream = canvasEl.captureStream(5);
+          mediaCall = peer.call(`domeplay-oppo-${room}`, dummyStream);
+          mediaCall.on('stream', remoteStream => {
+            ytFrame.classList.add('hidden');
+            canvasEl.classList.remove('hidden');
+            if (!remoteVideoEl) {
+              remoteVideoEl = document.createElement('video');
+              remoteVideoEl.muted = true;
+              remoteVideoEl.autoplay = true;
+              remoteVideoEl.playsInline = true;
+              remoteVideoEl.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;';
+              document.body.appendChild(remoteVideoEl);
+            }
+            remoteVideoEl.srcObject = remoteStream;
+            remoteVideoEl.play().catch(() => {});
+          });
           switchTab('tv');
-        });
-      });
-
-      peer.on('call', call => {
-        mediaCall = call;
-        call.answer();
-        call.on('stream', remoteStream => {
-          ytFrame.classList.add('hidden');
-          canvasEl.classList.remove('hidden');
-          if (!remoteVideoEl) {
-            remoteVideoEl = document.createElement('video');
-            remoteVideoEl.muted = true;
-            remoteVideoEl.playsInline = true;
-          }
-          remoteVideoEl.srcObject = remoteStream;
-          remoteVideoEl.play().catch(() => {});
         });
       });
 
@@ -731,7 +736,11 @@
       if (mediaCall) { mediaCall.close(); mediaCall = null; }
       if (dataConn) { dataConn.close(); dataConn = null; }
       if (peer) { peer.destroy(); peer = null; }
-      if (remoteVideoEl) { remoteVideoEl.srcObject = null; remoteVideoEl = null; }
+      if (remoteVideoEl) {
+        remoteVideoEl.srcObject = null;
+        remoteVideoEl.remove();
+        remoteVideoEl = null;
+      }
       bridgeMode = null;
       document.getElementById('bridge-status').textContent = 'Stato ponte: Non connesso';
     }
