@@ -51,8 +51,7 @@
       overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
       aspect-ratio: 16 / 9; max-height: 52vh; cursor: pointer;
     }
-    canvas, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
-    #tv-video { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
+    video, canvas, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; object-fit: contain; }
 
     .now-playing {
       display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -127,17 +126,17 @@
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
   </div>
 
-  <!-- RIQUADRO CANVAS ANTI-BLOCCO MARCIA -->
-  <div id="player-container" class="player-wrap" onclick="toggleFullscreenCanvas()">
+  <!-- RIQUADRO PLAYER -->
+  <div id="player-container" class="player-wrap" onclick="toggleFullscreenPlayer()">
     <video id="tv-video" playsinline webkit-playsinline autoplay crossorigin="anonymous"></video>
-    <canvas id="tv-canvas" width="854" height="480"></canvas>
+    <canvas id="tv-canvas" class="hidden" width="854" height="480"></canvas>
     <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   </div>
 
   <div class="now-playing">
     <div><span class="status-dot"></span><strong id="np-title">Pronto (tocca il video per schermo intero)</strong></div>
     <div class="row">
-      <button style="padding: 8px 12px; min-height: 40px; font-size: 0.9rem;" onclick="toggleFullscreenCanvas()">⛶ Schermo intero</button>
+      <button style="padding: 8px 12px; min-height: 40px; font-size: 0.9rem;" onclick="toggleFullscreenPlayer()">⛶ Schermo intero</button>
       <button style="padding: 8px 14px; min-height: 40px; font-size: 0.9rem;" onclick="stopAll()">⏹ Stop</button>
     </div>
   </div>
@@ -157,8 +156,8 @@
   <section id="sec-bridge" class="hidden">
     <div class="box-panel">
       <h3>📱 Ponte Video Oppo → Auto</h3>
-      <p>1. Sul tuo <strong>Oppo Reno2</strong> apri DomePlay e tocca <strong>Trasmetti da Oppo</strong>.<br>
-         2. Sullo schermo dell'auto apri DomePlay, inserisci lo stesso codice stanza e tocca <strong>Ricevi su Auto</strong>: potrai cambiare i canali direttamente dal touch dell'auto.</p>
+      <p>1. Sul tuo <strong>Oppo Reno2</strong> apri DomePlay e tocca <strong>1. Trasmetti da Oppo</strong>.<br>
+         2. Sullo schermo dell'auto apri DomePlay, verifica lo stesso codice stanza e tocca <strong>2. Ricevi su Auto</strong>: potrai cambiare i canali direttamente dal touch dell'auto.</p>
       <div class="row" style="margin-bottom: 12px;">
         <input type="text" id="bridge-room" placeholder="Codice stanza (es. 2305)" value="2305" />
         <button class="active" onclick="startBridgePhone()">1. Trasmetti da Oppo</button>
@@ -231,26 +230,31 @@
     const ytFrame = document.getElementById('yt-frame');
     const npTitle = document.getElementById('np-title');
 
-    // Motore di disegno su Canvas (25 fps ottimizzati)
+    // Motore di disegno su Canvas (25 fps)
     function startCanvasRenderer() {
       if (drawTimer) clearInterval(drawTimer);
       drawTimer = setInterval(() => {
         const activeSrc = (bridgeMode === 'car' && remoteVideoEl) ? remoteVideoEl : videoEl;
-        if (!activeSrc.paused && !activeSrc.ended && activeSrc.readyState >= 2) {
+        if (activeSrc && !activeSrc.paused && !activeSrc.ended && activeSrc.readyState >= 2) {
           ctx.drawImage(activeSrc, 0, 0, canvasEl.width, canvasEl.height);
         }
       }, 40);
 
       if (watchdogTimer) clearInterval(watchdogTimer);
       watchdogTimer = setInterval(() => {
-        if (bridgeMode !== 'car' && currentStreamUrl && !userPaused && videoEl.paused && videoEl.readyState >= 2) {
+        if (bridgeMode === 'car' && remoteVideoEl && remoteVideoEl.paused && remoteVideoEl.srcObject) {
+          remoteVideoEl.play().catch(() => {});
+        } else if (bridgeMode !== 'car' && currentStreamUrl && !userPaused && videoEl.paused && videoEl.readyState >= 2) {
           videoEl.play().catch(() => {});
         }
       }, 500);
     }
 
-    function toggleFullscreenCanvas() {
-      const target = ytFrame.classList.contains('hidden') ? canvasEl : ytFrame;
+    function toggleFullscreenPlayer() {
+      let target = videoEl;
+      if (!ytFrame.classList.contains('hidden')) target = ytFrame;
+      else if (!canvasEl.classList.contains('hidden')) target = canvasEl;
+
       if (!document.fullscreenElement) {
         if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
         else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
@@ -518,6 +522,9 @@
         dataConn.send({ action: 'playChannel', name, url });
         currentStreamUrl = url;
         currentStreamName = name;
+        ytFrame.classList.add('hidden');
+        videoEl.classList.add('hidden');
+        canvasEl.classList.remove('hidden');
         npTitle.textContent = `Auto (da Oppo) → ${name}`;
         renderChannels();
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -530,7 +537,8 @@
       stopAll(false);
       userPaused = false;
       ytFrame.classList.add('hidden');
-      canvasEl.classList.remove('hidden');
+      canvasEl.classList.add('hidden');
+      videoEl.classList.remove('hidden');
 
       currentStreamUrl = url;
       currentStreamName = name;
@@ -551,6 +559,9 @@
 
       videoEl.onplaying = () => {
         npTitle.textContent = name;
+        if (bridgeMode === 'phone' && dataConn && dataConn.open) {
+          dataConn.send({ action: 'nowPlaying', name });
+        }
       };
 
       if (isNativeHLS) {
@@ -628,6 +639,7 @@
 
     function playYouTubeVideo(id, title) {
       stopAll(true);
+      videoEl.classList.add('hidden');
       canvasEl.classList.add('hidden');
       ytFrame.classList.remove('hidden');
       ytFrame.src = `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&modestbranding=1`;
@@ -642,6 +654,11 @@
     }
 
     function stopAll(clearSaved = true) {
+      if (bridgeMode === 'car' && dataConn && dataConn.open) {
+        dataConn.send({ action: 'stop' });
+        npTitle.textContent = 'Auto (da Oppo) → Fermato';
+        return;
+      }
       userPaused = true;
       if (hls) { hls.destroy(); hls = null; }
       videoEl.onerror = null;
@@ -676,8 +693,11 @@
         dataConn = conn;
         statusEl.textContent = 'Auto collegata! Puoi cambiare i canali direttamente dal touch dell\'auto.';
         conn.on('data', msg => {
-          if (msg && msg.action === 'playChannel' && msg.url) {
+          if (!msg) return;
+          if (msg.action === 'playChannel' && msg.url) {
             playChannel(msg.name, msg.url);
+          } else if (msg.action === 'stop') {
+            stopAll(true);
           }
         });
       });
@@ -702,22 +722,31 @@
       bridgeMode = 'car';
       statusEl.textContent = 'Connessione all\'Oppo in corso...';
 
+      // Nasconde il video locale sull'auto e mostra il canvas ricevente
+      ytFrame.classList.add('hidden');
+      videoEl.classList.add('hidden');
+      canvasEl.classList.remove('hidden');
+
       peer = new Peer(`domeplay-car-${room}`, peerConfig);
       peer.on('open', () => {
         dataConn = peer.connect(`domeplay-oppo-${room}`);
         dataConn.on('open', () => {
-          statusEl.textContent = 'Collegato all\'Oppo! Avvio flusso video...';
+          statusEl.textContent = 'Collegato all\'Oppo! Scegli un canale TV qui sotto.';
+          npTitle.textContent = 'Auto collegata all\'Oppo (scegli un canale)';
+          dataConn.on('data', msg => {
+            if (msg && msg.action === 'nowPlaying') {
+              npTitle.textContent = `Auto (da Oppo) → ${msg.name}`;
+            }
+          });
           const dummyStream = canvasEl.captureStream(5);
           mediaCall = peer.call(`domeplay-oppo-${room}`, dummyStream);
           mediaCall.on('stream', remoteStream => {
-            ytFrame.classList.add('hidden');
-            canvasEl.classList.remove('hidden');
             if (!remoteVideoEl) {
               remoteVideoEl = document.createElement('video');
               remoteVideoEl.muted = true;
               remoteVideoEl.autoplay = true;
               remoteVideoEl.playsInline = true;
-              remoteVideoEl.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;';
+              remoteVideoEl.style.cssText = 'position:fixed;bottom:0;right:0;width:2px;height:2px;opacity:0.01;pointer-events:none;';
               document.body.appendChild(remoteVideoEl);
             }
             remoteVideoEl.srcObject = remoteStream;
@@ -742,6 +771,8 @@
         remoteVideoEl = null;
       }
       bridgeMode = null;
+      canvasEl.classList.add('hidden');
+      videoEl.classList.remove('hidden');
       document.getElementById('bridge-status').textContent = 'Stato ponte: Non connesso';
     }
 
