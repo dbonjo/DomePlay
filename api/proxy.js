@@ -60,87 +60,54 @@ export default async function handler(req, res) {
       }
       return res.status(200).json({ items });
     }
+// 3. STREAM YOUTUBE VIA VERCEL (senza iframe esterno)
+if (type === 'ytstream') {
+  if (!id) return res.status(400).send('ID video mancante');
 
-    // 3. STREAM YOUTUBE VIA VERCEL (senza iframe esterno)
-    if (type === 'ytstream') {
-      if (!id) return res.status(400).send('ID video mancante');
+  const pipedInstances = [
+    'https://pipedapi.kavin.rocks',
+    'https://pipedapi.adminforge.de',
+    'https://api.piped.private.coffee'
+  ];
 
-      const playerRes = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip'
-        },
-        body: JSON.stringify({
-          videoId: id,
-          context: {
-            client: {
-              clientName: 'ANDROID',
-              clientVersion: '19.29.37',
-              androidSdkVersion: 34,
-              hl: 'it',
-              gl: 'IT'
-            }
-          }
-        })
+  let streamUrl = null;
+  for (const base of pipedInstances) {
+    try {
+      const r = await fetch(`${base}/streams/${encodeURIComponent(id)}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' }
       });
-
-      const playerData = await playerRes.json();
-      const formats = playerData?.streamingData?.formats || [];
-      const chosen = formats.find(f => f.itag === 18) || formats[0];
-
-      if (!chosen || !chosen.url) {
-        return res.status(502).send('Flusso video non disponibile per questo contenuto');
+      if (!r.ok) continue;
+      const data = await r.json();
+      const muxed = (data.videoStreams || []).filter(s => !s.videoOnly && s.url);
+      const chosen = muxed.find(s => s.quality === '360p' || s.quality === '480p') || muxed[0];
+      if (chosen && chosen.url) {
+        streamUrl = chosen.url;
+        break;
       }
-
-      const forwardHeaders = {
-        'User-Agent': 'com.google.android.youtube/19.29.37 (Linux; U; Android 14) gzip'
-      };
-      if (req.headers.range) forwardHeaders['Range'] = req.headers.range;
-
-      const mediaRes = await fetch(chosen.url, { headers: forwardHeaders });
-      res.status(mediaRes.status);
-      ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
-        const val = mediaRes.headers.get(h);
-        if (val) res.setHeader(h, val);
-      });
-
-      const arrayBuffer = await mediaRes.arrayBuffer();
-      return res.send(Buffer.from(arrayBuffer));
-    }
-
-    // 4. PROXY STREAM IPTV (per link http://)
-    if (type === 'stream') {
-      if (!url) return res.status(400).send('URL stream mancante');
-      const forwardHeaders = { 'User-Agent': 'VLC/3.0.18 LibVLC/3.0.18' };
-      if (req.headers.range) forwardHeaders['Range'] = req.headers.range;
-
-      const upstream = await fetch(url, { headers: forwardHeaders });
-      res.status(upstream.status);
-      const ct = upstream.headers.get('content-type') || 'application/octet-stream';
-      res.setHeader('Content-Type', ct);
-
-      if (ct.includes('mpegurl') || url.includes('.m3u8')) {
-        let playlist = await upstream.text();
-        const baseUrl = url.substring(0, url.lastIndexOf('/') + 1);
-        playlist = playlist
-          .split('\n')
-          .map(line => {
-            const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith('#')) return line;
-            const abs = trimmed.startsWith('http') ? trimmed : baseUrl + trimmed;
-            return `/api/proxy?type=stream&url=${encodeURIComponent(abs)}`;
-          })
-          .join('\n');
-        return res.send(playlist);
-      }
-
-      const buf = await upstream.arrayBuffer();
-      return res.send(Buffer.from(buf));
-    }
-
-    return res.status(400).json({ error: 'Parametro type non valido' });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
+    } catch (e) {}
   }
+
+  if (!streamUrl) {
+    return res.status(502).send('Flusso video non disponibile');
+  }
+
+  const forwardHeaders = { 'User-Agent': 'Mozilla/5.0' };
+  if (req.headers.range) forwardHeaders['Range'] = req.headers.range;
+
+  const mediaRes = await fetch(streamUrl, { headers: forwardHeaders });
+  res.status(mediaRes.status);
+  ['content-type', 'content-length', 'content-range', 'accept-ranges'].forEach(h => {
+    const val = mediaRes.headers.get(h);
+    if (val) res.setHeader(h, val);
+  });
+
+  if (!mediaRes.body) return res.end();
+  const reader = mediaRes.body.getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    res.write(Buffer.from(value));
+  }
+  return res.end();
 }
+    
