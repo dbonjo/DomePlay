@@ -17,7 +17,7 @@
       --muted: #9ca3af;
       --border: #272a35;
     }
-- { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding: 12px; max-width: 1150px; margin: 0 auto; }
 
     header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
@@ -48,6 +48,21 @@
       overflow: hidden; border: 1px solid var(--border); margin-bottom: 10px;
       aspect-ratio: 16 / 9; max-height: 52vh; cursor: pointer;
     }
+    /* Fullscreen compatibile anche con iPhone / Safari iOS */
+    .player-wrap.ios-fullscreen {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; max-height: 100vh;
+      aspect-ratio: auto; border-radius: 0; border: 0; margin: 0; z-index: 9999;
+    }
+    .player-wrap.ios-fullscreen canvas {
+      object-fit: contain;
+    }
+    .exit-fs-btn {
+      display: none; position: absolute; top: 16px; right: 16px; z-index: 10000;
+      background: rgba(15, 23, 42, 0.85); color: #fff; border: 1px solid rgba(255,255,255,0.25);
+      padding: 8px 14px; border-radius: 10px; font-size: 0.95rem; min-height: 40px;
+    }
+    .player-wrap.ios-fullscreen .exit-fs-btn { display: inline-flex; }
+
     canvas, iframe { width: 100%; height: 100%; border: 0; display: block; background: #000; }
     /* Il tag video resta nascosto e decodifica solo i fotogrammi per il canvas */
     #tv-video { position: absolute; width: 1px; height: 1px; opacity: 0.01; pointer-events: none; }
@@ -73,9 +88,12 @@
 
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(235px, 1fr)); gap: 12px; }
     .ch-btn {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
       text-align: left; display: flex; flex-direction: column; justify-content: center;
       align-items: flex-start; padding: 16px 18px; min-height: 86px; border-radius: 14px;
+      cursor: pointer; transition: background 0.15s, border-color 0.15s;
     }
+    .ch-btn:hover, .ch-btn:active { background: var(--card-hover); }
     .ch-btn.playing { border-color: var(--accent-green); background: #132a1c; border-width: 2px; }
     .ch-name { font-size: 1.12rem; font-weight: 700; line-height: 1.3; word-break: break-word; }
     .ch-tag { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
@@ -124,9 +142,10 @@
     <button class="active" onclick="searchYouTube()">🔍 Cerca</button>
   </div>
 
-  <!-- RIQUADRO CANVAS ANTI-BLOCCO MARCIA -->
-  <div id="player-container" class="player-wrap" onclick="toggleFullscreenCanvas()">
-    <video id="tv-video" playsinline webkit-playsinline autoplay crossorigin="anonymous"></video>
+  <!-- RIQUADRO CANVAS ANTI-BLOCCO MARCIA + TAP TO PLAY -->
+  <div id="player-container" class="player-wrap" onclick="handlePlayerTap()">
+    <button class="exit-fs-btn" onclick="exitFullscreenAll(event)">✕ Esci</button>
+    <video id="tv-video" playsinline webkit-playsinline autoplay></video>
     <canvas id="tv-canvas" width="854" height="480"></canvas>
     <iframe id="yt-frame" class="hidden" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
   </div>
@@ -189,14 +208,16 @@
     let userPaused = false;
     let drawTimer = null;
     let watchdogTimer = null;
+    let stallTicks = 0;
 
+    const playerContainer = document.getElementById('player-container');
     const videoEl = document.getElementById('tv-video');
     const canvasEl = document.getElementById('tv-canvas');
     const ctx = canvasEl.getContext('2d', { alpha: false });
     const ytFrame = document.getElementById('yt-frame');
     const npTitle = document.getElementById('np-title');
 
-    // Motore di disegno su Canvas (25 fps ottimizzati per Intel Atom MCU2)
+    // Motore di disegno su Canvas (25 fps) + Watchdog anti-blocco e anti-stallo
     function startCanvasRenderer() {
       if (drawTimer) clearInterval(drawTimer);
       drawTimer = setInterval(() => {
@@ -205,22 +226,79 @@
         }
       }, 40);
 
-      // Watchdog anti-blocco: se il browser Tesla mette in pausa il video all'inserimento della marcia, lo riavvia subito
       if (watchdogTimer) clearInterval(watchdogTimer);
       watchdogTimer = setInterval(() => {
-        if (currentStreamUrl && !userPaused && videoEl.paused && videoEl.readyState >= 2) {
+        if (!currentStreamUrl || userPaused || !ytFrame.classList.contains('hidden')) {
+          stallTicks = 0;
+          return;
+        }
+
+        // 1. Riavvia subito se Tesla o il browser mette in pausa il video
+        if (videoEl.paused && videoEl.readyState >= 2) {
           videoEl.play().catch(() => {});
+          stallTicks = 0;
+          return;
+        }
+
+        // 2. Se il flusso si blocca dopo qualche minuto (buffer vuoto / stallo), forza il ricaricamento
+        if (videoEl.readyState < 2 || videoEl.paused) {
+          stallTicks++;
+          if (stallTicks >= 10) { // ~5 secondi di blocco continuo
+            stallTicks = 0;
+            if (hls) {
+              hls.startLoad();
+              videoEl.play().catch(() => {});
+            } else if (currentStreamUrl) {
+              playChannel(currentStreamName, currentStreamUrl);
+            }
+          }
+        } else {
+          stallTicks = 0;
         }
       }, 500);
     }
 
+    // Tocca il riquadro: se il video non è ancora partito, avvialo; altrimenti attiva/disattiva schermo intero
+    function handlePlayerTap() {
+      if (ytFrame.classList.contains('hidden') && currentStreamUrl && videoEl.paused) {
+        userPaused = false;
+        videoEl.play()
+          .then(() => { npTitle.textContent = currentStreamName; })
+          .catch(() => {});
+        return;
+      }
+      toggleFullscreenCanvas();
+    }
+
     function toggleFullscreenCanvas() {
       const target = ytFrame.classList.contains('hidden') ? canvasEl : ytFrame;
-      if (!document.fullscreenElement) {
-        if (target.requestFullscreen) target.requestFullscreen().catch(() => {});
-        else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
+      const isNativeFs = document.fullscreenElement || document.webkitFullscreenElement;
+      const isIosFs = playerContainer.classList.contains('ios-fullscreen');
+
+      if (isNativeFs || isIosFs) {
+        exitFullscreenAll();
+        return;
+      }
+
+      if (target.requestFullscreen) {
+        target.requestFullscreen().catch(() => {
+          playerContainer.classList.add('ios-fullscreen');
+        });
+      } else if (target.webkitRequestFullscreen) {
+        target.webkitRequestFullscreen();
       } else {
-        if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        // Fallback per iPhone / iOS Safari dove requestFullscreen su canvas non esiste
+        playerContainer.classList.add('ios-fullscreen');
+      }
+    }
+
+    function exitFullscreenAll(e) {
+      if (e) e.stopPropagation();
+      playerContainer.classList.remove('ios-fullscreen');
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
       }
     }
 
@@ -461,7 +539,7 @@
       const slice = filtered.slice(0, 150);
       grid.innerHTML = '';
       slice.forEach(ch => {
-        const btn = document.createElement('button');
+        const btn = document.createElement('div');
         btn.className = 'ch-btn' + (ch.url === currentStreamUrl ? ' playing' : '');
         const isSD = /\bsd\b/i.test(ch.name);
         const isFav = favorites.includes(ch.url);
@@ -470,7 +548,7 @@
           <div class="ch-tag">
             ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
             <span>${escapeHtml(ch.group)}</span> • 
-            <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
+            <span style="padding: 4px 6px;" onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
           </div>
         `;
         btn.onclick = () => playChannel(ch.name, ch.url);
@@ -481,6 +559,7 @@
     function playChannel(name, url) {
       stopAll(false);
       userPaused = false;
+      stallTicks = 0;
       ytFrame.classList.add('hidden');
       canvasEl.classList.remove('hidden');
 
@@ -495,7 +574,7 @@
         ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}`
         : url;
 
-      const isNativeHLS = videoEl.canPlayType('application/vnd.apple.mpegurl') !== '';
+      const isVodMp4 = /\.mp4(\?|$)/i.test(url);
 
       videoEl.onerror = () => {
         npTitle.textContent = `${name} — Errore o formato non supportato`;
@@ -505,34 +584,56 @@
         npTitle.textContent = name;
       };
 
-      if (isNativeHLS) {
-        videoEl.src = streamUrl;
-        videoEl.load();
-        videoEl.play().catch(() => {
-          npTitle.textContent = `${name} — Tocca il riquadro per avviare`;
+      // Preferisce sempre Hls.js (con auto-recovery) rispetto al player nativo iOS che tende a bloccarsi
+      if (Hls.isSupported() && !isVodMp4) {
+        let networkRetries = 0;
+        let mediaRetries = 0;
+
+        hls = new Hls({
+          maxBufferLength: 15,
+          maxMaxBufferLength: 30,
+          liveSyncDurationCount: 3,
+          enableWorker: true,
+          lowLatencyMode: false,
+          fragLoadingMaxRetry: 6,
+          manifestLoadingMaxRetry: 4,
+          levelLoadingMaxRetry: 4
+        });
+
+        hls.loadSource(streamUrl);
+        hls.attachMedia(videoEl);
+
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          videoEl.play().catch(() => {
+            npTitle.textContent = `${name} — Tocca il riquadro per avviare`;
+          });
+        });
+
+        hls.on(Hls.Events.ERROR, (event, data) => {
+          if (!data.fatal) return;
+
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 5) {
+            networkRetries++;
+            npTitle.textContent = `${name} — Riconnessione (${networkRetries}/5)...`;
+            setTimeout(() => {
+              if (hls) hls.startLoad();
+            }, 1000);
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 3) {
+            mediaRetries++;
+            hls.recoverMediaError();
+          } else {
+            npTitle.textContent = `${name} — Errore flusso (${data.details})`;
+          }
         });
         return;
       }
 
-      if (Hls.isSupported() && !url.endsWith('.mp4')) {
-        hls = new Hls({
-          maxBufferLength: 12,
-          maxMaxBufferLength: 24,
-          enableWorker: true,
-          lowLatencyMode: false
-        });
-        hls.loadSource(streamUrl);
-        hls.attachMedia(videoEl);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => videoEl.play().catch(() => {}));
-        hls.on(Hls.Events.ERROR, (event, data) => {
-          if (data.fatal) {
-            npTitle.textContent = `${name} — Errore flusso (${data.details})`;
-          }
-        });
-      } else {
-        videoEl.src = streamUrl;
-        videoEl.play().catch(() => {});
-      }
+      // Fallback per Safari iOS su stream HLS nativi o file MP4
+      videoEl.src = streamUrl;
+      videoEl.load();
+      videoEl.play().catch(() => {
+        npTitle.textContent = `${name} — Tocca il riquadro per avviare`;
+      });
     }
 
     async function searchYouTube() {
@@ -595,6 +696,8 @@
 
     function stopAll(clearSaved = true) {
       userPaused = true;
+      stallTicks = 0;
+      exitFullscreenAll();
       if (hls) { hls.destroy(); hls = null; }
       videoEl.onerror = null;
       videoEl.onplaying = null;
