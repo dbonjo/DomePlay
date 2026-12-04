@@ -206,6 +206,7 @@
     let currentStreamName = localStorage.getItem('dp_last_name') || '';
     let hls = null;
     let userPaused = false;
+    let streamUnsupported = false;
     let drawTimer = null;
     let watchdogTimer = null;
     let stallTicks = 0;
@@ -228,7 +229,7 @@
 
       if (watchdogTimer) clearInterval(watchdogTimer);
       watchdogTimer = setInterval(() => {
-        if (!currentStreamUrl || userPaused || !ytFrame.classList.contains('hidden')) {
+        if (!currentStreamUrl || userPaused || streamUnsupported || !ytFrame.classList.contains('hidden')) {
           stallTicks = 0;
           return;
         }
@@ -260,7 +261,7 @@
 
     // Tocca il riquadro: se il video non è ancora partito, avvialo; altrimenti attiva/disattiva schermo intero
     function handlePlayerTap() {
-      if (ytFrame.classList.contains('hidden') && currentStreamUrl && videoEl.paused) {
+      if (ytFrame.classList.contains('hidden') && currentStreamUrl && !streamUnsupported && videoEl.paused) {
         userPaused = false;
         videoEl.play()
           .then(() => { npTitle.textContent = currentStreamName; })
@@ -559,6 +560,7 @@
     function playChannel(name, url) {
       stopAll(false);
       userPaused = false;
+      streamUnsupported = false;
       stallTicks = 0;
       ytFrame.classList.add('hidden');
       canvasEl.classList.remove('hidden');
@@ -577,14 +579,15 @@
       const isVodMp4 = /\.mp4(\?|$)/i.test(url);
 
       videoEl.onerror = () => {
+        streamUnsupported = true;
         npTitle.textContent = `${name} — Errore o formato non supportato`;
       };
 
       videoEl.onplaying = () => {
+        streamUnsupported = false;
         npTitle.textContent = name;
       };
 
-      // Preferisce sempre Hls.js (con auto-recovery) rispetto al player nativo iOS che tende a bloccarsi
       if (Hls.isSupported() && !isVodMp4) {
         let networkRetries = 0;
         let mediaRetries = 0;
@@ -612,17 +615,27 @@
         hls.on(Hls.Events.ERROR, (event, data) => {
           if (!data.fatal) return;
 
-          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 5) {
+          // Se il manifest non è un vero .m3u8 (es. flusso .ts grezzo), interrompe subito il loop
+          if (data.details === Hls.ErrorDetails.MANIFEST_PARSING_ERROR || data.response?.code === 403 || data.response?.code === 404) {
+            streamUnsupported = true;
+            if (hls) { hls.destroy(); hls = null; }
+            npTitle.textContent = `${name} — Flusso .ts/AC3 non supportato dal browser (usa versione SD)`;
+            return;
+          }
+
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR && networkRetries < 3) {
             networkRetries++;
-            npTitle.textContent = `${name} — Riconnessione (${networkRetries}/5)...`;
+            npTitle.textContent = `${name} — Riconnessione (${networkRetries}/3)...`;
             setTimeout(() => {
               if (hls) hls.startLoad();
-            }, 1000);
-          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 3) {
+            }, 1200);
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRetries < 2) {
             mediaRetries++;
             hls.recoverMediaError();
           } else {
-            npTitle.textContent = `${name} — Errore flusso (${data.details})`;
+            streamUnsupported = true;
+            if (hls) { hls.destroy(); hls = null; }
+            npTitle.textContent = `${name} — Canale non disponibile o codec non supportato`;
           }
         });
         return;
@@ -696,6 +709,7 @@
 
     function stopAll(clearSaved = true) {
       userPaused = true;
+      streamUnsupported = false;
       stallTicks = 0;
       exitFullscreenAll();
       if (hls) { hls.destroy(); hls = null; }
