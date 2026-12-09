@@ -2,6 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
+  <meta name="referrer" content="no-referrer" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>DomePlay Car Mode</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
@@ -105,7 +106,7 @@
     .pushed-title { font-size: 1.05rem; font-weight: 700; color: #fff; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pushed-meta { font-size: 0.8rem; color: #93c5fd; margin-top: 4px; }
 
-    /* RADIO WEB (SOLO LE EMITTENTI SELEZIONATE) */
+    /* RADIO WEB */
     .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
     .radio-btn { min-height: 82px; flex-direction: column; align-items: flex-start; padding: 16px; text-align: left; }
     .radio-btn.playing { border-color: #22c55e; background: #132a1c; border-width: 2px; }
@@ -210,7 +211,7 @@
       </button>
     </div>
 
-    <!-- PONTE LINK RAPIDI DAL TELEFONO (SALVATI PERMANENTEMENTE) -->
+    <!-- PONTE LINK RAPIDI DAL TELEFONO -->
     <div class="box-panel">
       <h3>
         <span>📲 Pulsanti Rapidi e Link (Oppo → Auto)</span>
@@ -228,7 +229,7 @@
     </div>
   </section>
 
-  <!-- 2. SEZIONE RADIO WEB (SOLO LE RADIO RICHIESTE) -->
+  <!-- 2. SEZIONE RADIO WEB -->
   <section id="sec-radio" class="hidden">
     <div class="box-panel">
       <h3>
@@ -256,10 +257,6 @@
 
   <!-- 4. SEZIONE LISTE M3U -->
   <section id="sec-tv" class="hidden">
-    <div class="row" style="margin-bottom: 12px;">
-      <button id="btn-src-tv" class="active" onclick="loadPrivateTvM3U()">📺 Lista TV Privata (PIN)</button>
-      <button id="btn-src-radio" onclick="loadOpenSourceRadioM3U()">📻 Lista Radio M3U (Extra)</button>
-    </div>
     <div class="row" style="margin-bottom: 12px;">
       <input type="text" id="search-input" placeholder="Cerca canale nella lista..." oninput="renderChannels()" />
       <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
@@ -291,28 +288,70 @@
     </div>
   </section>
 
-  <!-- NESSUN crossorigin="anonymous" COSI' FUNZIONANO TUTTI I SERVER RADIO -->
-  <audio id="radio-audio" preload="none"></audio>
+  <audio id="radio-audio" referrerpolicy="no-referrer" preload="none"></audio>
 
   <script>
-    const OPEN_RADIO_M3U = 'https://raw.githubusercontent.com/Tundrak/IPTV-Italia/main/ipradioita.m3u';
-
     const RADIOS = [
-      { name: 'RDS 100% Grandi Successi', tag: 'Pop & Hit', url: 'https://icstream.rds.radio/rds' },
-      { name: 'Radio Deejay', tag: 'Musica & Talk', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiodeejay/radiodeejay/master_ma.m3u8' },
-      { name: 'RTL 102.5', tag: 'Very Normal People', url: 'https://streamingv2.shoutcast.com/rtl-1025' },
-      { name: 'Radio 24', tag: 'Economia & Attualità', url: 'https://ilsole24ore-radio.akamaized.net/hls/live/2035301/radio24/playlist.m3u8' },
-      { name: 'Rai Radio 1', tag: 'News & Sport', url: 'https://icestreaming.rai.it/1.mp3' },
-      { name: 'Rai Radio 2', tag: 'Musica & Intrattenimento', url: 'https://icestreaming.rai.it/2.mp3' },
-      { name: 'Rai Radio 3', tag: 'Cultura & Classica', url: 'https://icestreaming.rai.it/3.mp3' },
-      { name: 'Rai Isoradio', tag: 'Viabilità & Info Traffico', url: 'https://icestreaming.rai.it/6.mp3' },
-      { name: 'Radio Italia SMI', tag: 'Solo Musica Italiana', url: 'https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/master.m3u8' },
-      { name: 'Virgin Radio', tag: 'Style Rock', url: 'https://icy.unitedradio.it/Virgin.mp3' }
+      {
+        name: 'RDS 100% Grandi Successi',
+        tag: 'Pop & Hit',
+        url: 'https://stream.rds.radio/audio/rds.stream_aac/playlist.m3u8',
+        fallback: 'https://icstream.rds.radio/rds'
+      },
+      {
+        name: 'Radio Deejay',
+        tag: 'Musica & Talk',
+        url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiodeejay/radiodeejay/master_ma.m3u8'
+      },
+      {
+        name: 'RTL 102.5',
+        tag: 'Very Normal People',
+        url: 'https://streamingv2.shoutcast.com/rtl-1025'
+      },
+      {
+        name: 'Radio 24',
+        tag: 'Economia & Attualità',
+        url: 'https://ilsole24ore-radio.akamaized.net/hls/live/2035301/radio24/playlist.m3u8'
+      },
+      {
+        name: 'Rai Radio 1',
+        tag: 'News & Sport',
+        url: 'https://icestreaming.rai.it/1.mp3',
+        useProxyFirst: true
+      },
+      {
+        name: 'Rai Radio 2',
+        tag: 'Musica & Intrattenimento',
+        url: 'https://icestreaming.rai.it/2.mp3',
+        useProxyFirst: true
+      },
+      {
+        name: 'Rai Radio 3',
+        tag: 'Cultura & Classica',
+        url: 'https://icestreaming.rai.it/3.mp3',
+        useProxyFirst: true
+      },
+      {
+        name: 'Rai Isoradio',
+        tag: 'Viabilità & Info Traffico',
+        url: 'https://icestreaming.rai.it/6.mp3',
+        useProxyFirst: true
+      },
+      {
+        name: 'Radio Italia SMI',
+        tag: 'Solo Musica Italiana',
+        url: 'https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/master.m3u8'
+      },
+      {
+        name: 'Virgin Radio',
+        tag: 'Style Rock',
+        url: 'https://icy.unitedradio.it/Virgin.mp3',
+        useProxyFirst: true
+      }
     ];
 
     let allChannels = [];
     let selectedGroup = '';
-    let activeM3USource = 'tv';
     let onlySD = localStorage.getItem('dp_only_sd') === '1';
     let onlyFav = false;
     let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
@@ -519,7 +558,7 @@
       });
     }
 
-    // --- RADIO WEB ---
+    // --- RADIO WEB CON RIPRODUZIONE DIRETTA + FALLBACK AUTOMATICO ---
     function renderRadios() {
       const grid = document.getElementById('radio-grid');
       grid.innerHTML = '';
@@ -530,64 +569,57 @@
           <div style="font-weight: 800; font-size: 1.06rem;">📻 ${escapeHtml(r.name)}</div>
           <div style="font-size: 0.84rem; color: var(--muted); margin-top: 5px;">${escapeHtml(r.tag)}</div>
         `;
-        btn.onclick = () => playRadio(r.name, r.url);
+        btn.onclick = () => playRadio(r);
         grid.appendChild(btn);
       });
     }
 
-    function playRadio(name, url) {
-      stopAll();
-      currentRadioUrl = url;
-      renderRadios();
-      globalBar.classList.remove('hidden');
-      npTitle.textContent = `📻 Radio: ${name}`;
+    function startAudioStream(url, onFail) {
+      if (radioHls) { radioHls.destroy(); radioHls = null; }
+      radioAudio.onerror = onFail || null;
 
-      if (url.includes('.m3u8') && Hls.isSupported()) {
-        radioHls = new Hls({ enableWorker: true });
-        radioHls.loadSource(url);
-        radioHls.attachMedia(radioAudio);
-        radioHls.on(Hls.Events.MANIFEST_PARSED, () => radioAudio.play().catch(() => {}));
+      if (url.includes('.m3u8')) {
+        if (Hls.isSupported()) {
+          radioHls = new Hls({ enableWorker: true });
+          radioHls.loadSource(url);
+          radioHls.attachMedia(radioAudio);
+          radioHls.on(Hls.Events.MANIFEST_PARSED, () => radioAudio.play().catch(() => {}));
+          radioHls.on(Hls.Events.ERROR, (ev, data) => {
+            if (data.fatal && onFail) onFail();
+          });
+        } else {
+          radioAudio.src = url;
+          radioAudio.play().catch(() => {});
+        }
       } else {
         radioAudio.src = url;
-        radioAudio.play().catch(() => {});
+        radioAudio.play().catch(() => {
+          if (onFail) onFail();
+        });
       }
     }
 
-    // --- CARICAMENTO LISTA OPEN-SOURCE RADIO ---
-    async function loadOpenSourceRadioM3U() {
-      switchTab('tv');
-      activeM3USource = 'radio';
-      updateSourceButtons();
-      selectedGroup = '';
-      document.getElementById('search-input').value = '';
-      const grid = document.getElementById('channel-grid');
-      grid.innerHTML = '<div class="empty-msg">Caricamento lista Radio M3U...</div>';
+    function playRadio(radio) {
+      stopAll();
+      currentRadioUrl = radio.url;
+      renderRadios();
+      globalBar.classList.remove('hidden');
+      npTitle.textContent = `📻 Radio: ${radio.name}`;
 
-      try {
-        const res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(OPEN_RADIO_M3U)}`);
-        if (!res.ok) throw new Error();
-        const text = await res.text();
-        allChannels = parseM3U(text);
-        const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
-        if (groups.length === 1) selectedGroup = groups[0];
-        renderCategoryButtons();
-        renderChannels();
-      } catch (e) {
-        grid.innerHTML = '<div class="empty-msg">Errore nel caricamento della lista radio.</div>';
+      const directUrl = radio.url;
+      const proxiedUrl = `/api/proxy?type=stream&url=${encodeURIComponent(radio.url)}`;
+
+      if (radio.useProxyFirst) {
+        startAudioStream(proxiedUrl, () => startAudioStream(directUrl, null));
+      } else {
+        startAudioStream(directUrl, () => {
+          if (radio.fallback) {
+            startAudioStream(radio.fallback, () => startAudioStream(proxiedUrl, null));
+          } else {
+            startAudioStream(proxiedUrl, null);
+          }
+        });
       }
-    }
-
-    async function loadPrivateTvM3U() {
-      activeM3USource = 'tv';
-      updateSourceButtons();
-      selectedGroup = '';
-      const savedPin = localStorage.getItem('dp_pin') || '2305';
-      await fetchProtectedM3U(savedPin);
-    }
-
-    function updateSourceButtons() {
-      document.getElementById('btn-src-tv').classList.toggle('active', activeM3USource === 'tv');
-      document.getElementById('btn-src-radio').classList.toggle('active', activeM3USource === 'radio');
     }
 
     // --- YOUTUBE ---
@@ -684,7 +716,7 @@
           const commaIdx = line.lastIndexOf(',');
           currentName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : 'Canale';
           const gm = line.match(/group-title="([^"]*)"/i);
-          currentGroup = gm ? gm[1].trim() : 'Radio / Canali';
+          currentGroup = gm ? gm[1].trim() : 'Canali';
         } else if (line && !line.startsWith('#')) {
           list.push({ name: currentName || 'Canale', group: currentGroup || 'Altro', url: line });
           currentName = ''; currentGroup = '';
@@ -746,14 +778,14 @@
         grid.innerHTML = '<div class="empty-msg">Nessuna lista M3U caricata.</div>';
         return;
       }
-      if (!selectedGroup && !query && !onlyFav && activeM3USource === 'tv') {
+      if (!selectedGroup && !query && !onlyFav) {
         grid.innerHTML = '<div class="empty-msg">Seleziona una categoria qui sopra o cerca un canale.</div>';
         return;
       }
       const filtered = allChannels.filter(ch => {
         if (selectedGroup && ch.group !== selectedGroup) return false;
         if (query && !ch.name.toLowerCase().includes(query)) return false;
-        if (onlySD && activeM3USource === 'tv' && !/\bsd\b/i.test(ch.name)) return false;
+        if (onlySD && !/\bsd\b/i.test(ch.name)) return false;
         if (onlyFav && !favorites.includes(ch.url)) return false;
         return true;
       }).slice(0, 150);
@@ -770,9 +802,9 @@
         const isSD = /\bsd\b/i.test(ch.name);
         const isFav = favorites.includes(ch.url);
         btn.innerHTML = `
-          <div class="ch-name">${activeM3USource === 'radio' ? '📻 ' : ''}${escapeHtml(ch.name)}</div>
+          <div class="ch-name">${escapeHtml(ch.name)}</div>
           <div class="ch-tag">
-            ${isSD && activeM3USource === 'tv' ? '<span class="badge-sd">SD</span> • ' : ''}
+            ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
             <span>${escapeHtml(ch.group)}</span> • 
             <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
           </div>
@@ -788,23 +820,6 @@
       renderChannels();
 
       const streamUrl = url.startsWith('http://') ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}` : url;
-      const isAudioOnly = activeM3USource === 'radio' || /\.(mp3|aac|ogg|m4a)(\?|$)/i.test(url);
-
-      if (isAudioOnly) {
-        globalBar.classList.remove('hidden');
-        npTitle.textContent = `📻 ${name}`;
-        if (url.includes('.m3u8') && Hls.isSupported()) {
-          radioHls = new Hls();
-          radioHls.loadSource(streamUrl);
-          radioHls.attachMedia(radioAudio);
-          radioHls.on(Hls.Events.MANIFEST_PARSED, () => radioAudio.play().catch(() => {}));
-        } else {
-          radioAudio.src = streamUrl;
-          radioAudio.play().catch(() => {});
-        }
-        return;
-      }
-
       document.getElementById('tv-player-wrap').classList.remove('hidden');
       globalBar.classList.remove('hidden');
       npTitle.textContent = `📺 ${name}`;
@@ -829,6 +844,7 @@
       if (hls) { hls.destroy(); hls = null; }
       if (radioHls) { radioHls.destroy(); radioHls = null; }
       videoEl.pause(); videoEl.removeAttribute('src'); videoEl.load();
+      radioAudio.onerror = null;
       radioAudio.pause(); radioAudio.removeAttribute('src'); radioAudio.load();
       ytFrame.src = '';
       currentStreamUrl = '';
