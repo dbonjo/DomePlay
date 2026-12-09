@@ -11,7 +11,7 @@ export default async function handler(req, res) {
   const validPin = process.env.ACCESS_PIN || '2305';
 
   try {
-    // 1. LISTA M3U PRIVATA O PUBBLICA
+    // 1. LISTA M3U PRIVATA O PUBBLICA (TV O RADIO)
     if (type === 'm3u') {
       let targetUrl = url;
       if (pin) {
@@ -84,22 +84,28 @@ export default async function handler(req, res) {
       const room = body.pin || pin || '2305';
       if (room !== validPin) return res.status(401).json({ error: 'PIN non valido' });
 
+      if (!sharedLinks[room]) sharedLinks[room] = [];
+
       if (body.action === 'clear') {
         sharedLinks[room] = [];
         return res.status(200).json({ ok: true, items: [] });
       }
 
+      if (body.action === 'delete' && body.id) {
+        sharedLinks[room] = sharedLinks[room].filter(item => item.id !== body.id);
+        return res.status(200).json({ ok: true, items: sharedLinks[room] });
+      }
+
       if (body.url) {
-        if (!sharedLinks[room]) sharedLinks[room] = [];
         sharedLinks[room].unshift({
           id: Date.now().toString(),
           url: body.url.trim(),
           label: (body.label || body.url).trim(),
           time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
         });
-        sharedLinks[room] = sharedLinks[room].slice(0, 8);
+        sharedLinks[room] = sharedLinks[room].slice(0, 20);
       }
-      return res.status(200).json({ ok: true, items: sharedLinks[room] || [] });
+      return res.status(200).json({ ok: true, items: sharedLinks[room] });
     }
 
     return res.status(400).json({ error: 'Richiesta non valida' });
