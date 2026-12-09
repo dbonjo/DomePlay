@@ -50,13 +50,13 @@
       gap: 14px; margin-bottom: 16px;
     }
     .tile-btn {
-      min-height: 105px; border-radius: 18px; padding: 18px;
+      min-height: 118px; border-radius: 18px; padding: 18px;
       flex-direction: column; align-items: flex-start; justify-content: space-between;
       text-align: left; border-width: 1px;
     }
-    .tile-icon { font-size: 1.9rem; line-height: 1; }
-    .tile-title { font-size: 1.18rem; font-weight: 800; }
-    .tile-sub { font-size: 0.85rem; opacity: 0.85; font-weight: 500; }
+    .tile-icon { font-size: 2rem; line-height: 1; }
+    .tile-title { font-size: 1.2rem; font-weight: 800; }
+    .tile-sub { font-size: 0.86rem; opacity: 0.85; font-weight: 500; }
 
     .tile-blue { background: linear-gradient(135deg, #1d4ed8, #1e40af); border-color: #3b82f6; }
     .tile-cyan { background: linear-gradient(135deg, #0369a1, #075985); border-color: #38bdf8; }
@@ -87,27 +87,27 @@
     .link-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin-top: 12px; }
     .pushed-card {
       display: flex; align-items: stretch; background: #1c2230;
-      border: 1px solid #334155; border-radius: 14px; overflow: hidden; min-height: 72px;
+      border: 1px solid #334155; border-radius: 14px; overflow: hidden; min-height: 76px;
     }
     .pushed-card:hover { border-color: var(--accent); }
     .pushed-open {
       flex: 1; background: transparent; border: 0; border-radius: 0;
       padding: 12px 14px; text-align: left; flex-direction: column;
-      align-items: flex-start; justify-content: center; min-height: 72px;
+      align-items: flex-start; justify-content: center; min-height: 76px;
     }
     .pushed-open:hover { background: #242c3d; }
     .pushed-del {
-      width: 50px; min-height: 72px; background: #241921; border: 0;
+      width: 52px; min-height: 76px; background: #241921; border: 0;
       border-left: 1px solid #334155; border-radius: 0; color: #f87171;
       font-size: 1.15rem; padding: 0; flex-shrink: 0;
     }
     .pushed-del:hover { background: #7f1d1d; color: #fff; }
-    .pushed-title { font-size: 1.04rem; font-weight: 700; color: #fff; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pushed-title { font-size: 1.05rem; font-weight: 700; color: #fff; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pushed-meta { font-size: 0.8rem; color: #93c5fd; margin-top: 4px; }
 
-    /* RADIO WEB */
-    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px; }
-    .radio-btn { min-height: 68px; flex-direction: column; align-items: flex-start; padding: 14px; text-align: left; }
+    /* RADIO WEB (SCHERMATA DEDICATA) */
+    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+    .radio-btn { min-height: 76px; flex-direction: column; align-items: flex-start; padding: 15px; text-align: left; }
     .radio-btn.playing { border-color: #22c55e; background: #132a1c; border-width: 2px; }
 
     /* PLAYER TV / YT */
@@ -150,8 +150,9 @@
     <div id="weather-box" class="weather-pill">🌤️ Car Mode</div>
     <div class="nav-btns">
       <button id="tab-car" class="active" onclick="switchTab('car')">🚗 Car Mode</button>
+      <button id="tab-radio" onclick="switchTab('radio')">📻 Radio Web</button>
       <button id="tab-yt" onclick="switchTab('yt')">🎬 YouTube</button>
-      <button id="tab-tv" onclick="switchTab('tv')">📺 / 📻 Liste M3U</button>
+      <button id="tab-tv" onclick="switchTab('tv')">📺 Liste M3U</button>
       <button id="tab-cfg" onclick="switchTab('cfg')">⚙️ Impostazioni</button>
     </div>
   </header>
@@ -165,7 +166,7 @@
     </div>
   </div>
 
-  <!-- 1. SEZIONE CAR MODE -->
+  <!-- 1. SEZIONE CAR MODE (PULITA CON SOLO ICONE GRANDI E LINK RAPIDI) -->
   <section id="sec-car">
     <div class="car-tiles">
       <button class="tile-btn tile-blue" onclick="openExternal('https://gigaplay.app')">
@@ -192,7 +193,7 @@
         </div>
       </button>
 
-      <button class="tile-btn tile-purple" onclick="scrollToRadio()">
+      <button class="tile-btn tile-purple" onclick="switchTab('radio')">
         <span class="tile-icon">📻</span>
         <div>
           <div class="tile-title">Radio Web IT</div>
@@ -225,19 +226,24 @@
         <div class="empty-msg">Nessun pulsante salvato al momento.</div>
       </div>
     </div>
+  </section>
 
-    <!-- RADIO WEB ITALIANE -->
-    <div id="radio-panel" class="box-panel">
+  <!-- 2. SEZIONE RADIO WEB DEDICATA (VISIBILE SOLO QUANDO SELEZIONATA) -->
+  <section id="sec-radio" class="hidden">
+    <div class="box-panel">
       <h3>
         <span>📻 Radio Web Nazionali (Zero buffering)</span>
-        <button class="active" style="min-height: 40px; padding: 8px 14px; font-size: 0.9rem;" onclick="loadOpenSourceRadioM3U()">📂 Apri Lista Completa Radio IT (M3U)</button>
+        <div class="row">
+          <button class="active" style="min-height: 44px; padding: 8px 16px; font-size: 0.92rem;" onclick="loadOpenSourceRadioM3U()">📂 Lista Completa Radio IT (M3U)</button>
+          <button style="min-height: 44px; padding: 8px 16px; font-size: 0.92rem;" onclick="switchTab('car')">← Torna a Car Mode</button>
+        </div>
       </h3>
       <p>Tocca una radio per avviarla subito, oppure apri la lista open-source completa con decine di emittenti locali e tematiche.</p>
       <div id="radio-grid" class="radio-grid"></div>
     </div>
   </section>
 
-  <!-- 2. SEZIONE YOUTUBE -->
+  <!-- 3. SEZIONE YOUTUBE -->
   <section id="sec-yt" class="hidden">
     <div class="row" style="margin-bottom: 12px;">
       <input type="text" id="yt-query" placeholder="Cerca video su YouTube o incolla link..." onkeydown="if(event.key==='Enter') searchYouTube()" />
@@ -251,7 +257,7 @@
     </div>
   </section>
 
-  <!-- 3. SEZIONE LISTE M3U (TV PRIVATA + RADIO OPEN-SOURCE) -->
+  <!-- 4. SEZIONE LISTE M3U (TV PRIVATA + RADIO OPEN-SOURCE) -->
   <section id="sec-tv" class="hidden">
     <div class="row" style="margin-bottom: 12px;">
       <button id="btn-src-tv" class="active" onclick="loadPrivateTvM3U()">📺 Lista TV Privata (PIN)</button>
@@ -269,7 +275,7 @@
     <div id="channel-grid" class="grid"></div>
   </section>
 
-  <!-- 4. IMPOSTAZIONI PIN / M3U -->
+  <!-- 5. IMPOSTAZIONI PIN / M3U -->
   <section id="sec-cfg" class="hidden">
     <div class="box-panel">
       <h3>PIN di sincronizzazione (Oppo ↔ Tesla)</h3>
@@ -353,18 +359,15 @@
     });
 
     function switchTab(tab) {
-      ['car', 'yt', 'tv', 'cfg'].forEach(t => {
+      ['car', 'radio', 'yt', 'tv', 'cfg'].forEach(t => {
         document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
         document.getElementById('tab-' + t).classList.toggle('active', t === tab);
       });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function openExternal(url) {
       window.open(url, '_blank', 'noopener');
-    }
-
-    function scrollToRadio() {
-      document.getElementById('radio-panel').scrollIntoView({ behavior: 'smooth' });
     }
 
     function loadWeather() {
@@ -427,7 +430,6 @@
         time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
       };
 
-      // Salva subito in locale
       savedLinks.unshift(newItem);
       persistLocalLinks();
       renderPushedLinks(savedLinks);
@@ -435,7 +437,6 @@
       document.getElementById('push-url').value = '';
       document.getElementById('push-label').value = '';
 
-      // Invia anche al ponte Vercel per l'altro dispositivo
       const pin = localStorage.getItem('dp_pin') || '2305';
       try {
         const res = await fetch(`/api/proxy?type=push`, {
@@ -576,8 +577,6 @@
         if (!res.ok) throw new Error();
         const text = await res.text();
         allChannels = parseM3U(text);
-        renderCategoryButtons();
-        // Mostra subito i primi risultati o le categorie
         const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
         if (groups.length === 1) selectedGroup = groups[0];
         renderCategoryButtons();
