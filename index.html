@@ -34,13 +34,13 @@
     }
 
     .nav-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-    button, .file-label {
+    button {
       background: var(--card); color: var(--text); border: 1px solid var(--border);
       padding: 12px 18px; border-radius: 14px; font-size: 1.02rem; font-weight: 700;
       cursor: pointer; transition: background 0.15s, border-color 0.15s; min-height: 52px;
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     }
-    button:active, button:hover, .file-label:hover { background: var(--card-hover); }
+    button:active, button:hover { background: var(--card-hover); }
     button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
     button.sd-on { background: #0284c7; border-color: #38bdf8; color: #fff; }
 
@@ -105,9 +105,9 @@
     .pushed-title { font-size: 1.05rem; font-weight: 700; color: #fff; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .pushed-meta { font-size: 0.8rem; color: #93c5fd; margin-top: 4px; }
 
-    /* RADIO WEB (SCHERMATA DEDICATA) */
-    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
-    .radio-btn { min-height: 76px; flex-direction: column; align-items: flex-start; padding: 15px; text-align: left; }
+    /* RADIO WEB (SOLO LE EMITTENTI SELEZIONATE) */
+    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .radio-btn { min-height: 82px; flex-direction: column; align-items: flex-start; padding: 16px; text-align: left; }
     .radio-btn.playing { border-color: #22c55e; background: #132a1c; border-width: 2px; }
 
     /* PLAYER TV / YT */
@@ -166,7 +166,7 @@
     </div>
   </div>
 
-  <!-- 1. SEZIONE CAR MODE (PULITA CON SOLO ICONE GRANDI E LINK RAPIDI) -->
+  <!-- 1. SEZIONE CAR MODE -->
   <section id="sec-car">
     <div class="car-tiles">
       <button class="tile-btn tile-blue" onclick="openExternal('https://gigaplay.app')">
@@ -197,7 +197,7 @@
         <span class="tile-icon">📻</span>
         <div>
           <div class="tile-title">Radio Web IT</div>
-          <div class="tile-sub">17 emittenti + Lista M3U</div>
+          <div class="tile-sub">RDS, Deejay, RTL, Rai, 24...</div>
         </div>
       </button>
 
@@ -228,17 +228,14 @@
     </div>
   </section>
 
-  <!-- 2. SEZIONE RADIO WEB DEDICATA (VISIBILE SOLO QUANDO SELEZIONATA) -->
+  <!-- 2. SEZIONE RADIO WEB (SOLO LE RADIO RICHIESTE) -->
   <section id="sec-radio" class="hidden">
     <div class="box-panel">
       <h3>
-        <span>📻 Radio Web Nazionali (Zero buffering)</span>
-        <div class="row">
-          <button class="active" style="min-height: 44px; padding: 8px 16px; font-size: 0.92rem;" onclick="loadOpenSourceRadioM3U()">📂 Lista Completa Radio IT (M3U)</button>
-          <button style="min-height: 44px; padding: 8px 16px; font-size: 0.92rem;" onclick="switchTab('car')">← Torna a Car Mode</button>
-        </div>
+        <span>📻 Radio Web Preferite</span>
+        <button style="min-height: 44px; padding: 8px 16px; font-size: 0.92rem;" onclick="switchTab('car')">← Torna a Car Mode</button>
       </h3>
-      <p>Tocca una radio per avviarla subito, oppure apri la lista open-source completa con decine di emittenti locali e tematiche.</p>
+      <p>Tocca un'emittente per avviare subito la diretta audio.</p>
       <div id="radio-grid" class="radio-grid"></div>
     </div>
   </section>
@@ -257,19 +254,19 @@
     </div>
   </section>
 
-  <!-- 4. SEZIONE LISTE M3U (TV PRIVATA + RADIO OPEN-SOURCE) -->
+  <!-- 4. SEZIONE LISTE M3U -->
   <section id="sec-tv" class="hidden">
     <div class="row" style="margin-bottom: 12px;">
       <button id="btn-src-tv" class="active" onclick="loadPrivateTvM3U()">📺 Lista TV Privata (PIN)</button>
-      <button id="btn-src-radio" onclick="loadOpenSourceRadioM3U()">📻 Lista Radio Italia (Open-Source)</button>
+      <button id="btn-src-radio" onclick="loadOpenSourceRadioM3U()">📻 Lista Radio M3U (Extra)</button>
     </div>
     <div class="row" style="margin-bottom: 12px;">
-      <input type="text" id="search-input" placeholder="Cerca canale o radio nella lista..." oninput="renderChannels()" />
+      <input type="text" id="search-input" placeholder="Cerca canale nella lista..." oninput="renderChannels()" />
       <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
       <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
     </div>
     <div id="tv-player-wrap" class="player-wrap hidden">
-      <video id="tv-video" playsinline webkit-playsinline autoplay crossorigin="anonymous"></video>
+      <video id="tv-video" playsinline webkit-playsinline autoplay></video>
     </div>
     <div id="cat-strip" class="cat-strip"></div>
     <div id="channel-grid" class="grid"></div>
@@ -294,29 +291,23 @@
     </div>
   </section>
 
-  <audio id="radio-audio" crossorigin="anonymous"></audio>
+  <!-- NESSUN crossorigin="anonymous" COSI' FUNZIONANO TUTTI I SERVER RADIO -->
+  <audio id="radio-audio" preload="none"></audio>
 
   <script>
     const OPEN_RADIO_M3U = 'https://raw.githubusercontent.com/Tundrak/IPTV-Italia/main/ipradioita.m3u';
 
     const RADIOS = [
+      { name: 'RDS 100% Grandi Successi', tag: 'Pop & Hit', url: 'https://icstream.rds.radio/rds' },
+      { name: 'Radio Deejay', tag: 'Musica & Talk', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiodeejay/radiodeejay/master_ma.m3u8' },
+      { name: 'RTL 102.5', tag: 'Very Normal People', url: 'https://streamingv2.shoutcast.com/rtl-1025' },
+      { name: 'Radio 24', tag: 'Economia & Attualità', url: 'https://ilsole24ore-radio.akamaized.net/hls/live/2035301/radio24/playlist.m3u8' },
       { name: 'Rai Radio 1', tag: 'News & Sport', url: 'https://icestreaming.rai.it/1.mp3' },
       { name: 'Rai Radio 2', tag: 'Musica & Intrattenimento', url: 'https://icestreaming.rai.it/2.mp3' },
       { name: 'Rai Radio 3', tag: 'Cultura & Classica', url: 'https://icestreaming.rai.it/3.mp3' },
       { name: 'Rai Isoradio', tag: 'Viabilità & Info Traffico', url: 'https://icestreaming.rai.it/6.mp3' },
-      { name: 'RDS 100% Grandi Successi', tag: 'Pop & Hit', url: 'https://icstream.rds.radio/rds' },
-      { name: 'Radio Deejay', tag: 'Musica & Talk', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiodeejay/radiodeejay/master_ma.m3u8' },
-      { name: 'Radio Capital', tag: 'Classici & News', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiocapital/radiocapital/master_ma.m3u8' },
-      { name: 'm2o', tag: 'Dance & Elettronica', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiom2o/radiom2o/master_ma.m3u8' },
-      { name: 'Radio 105', tag: 'Hit & Intrattenimento', url: 'https://icy.unitedradio.it/Radio105.mp3' },
-      { name: 'Virgin Radio', tag: 'Style Rock', url: 'https://icy.unitedradio.it/Virgin.mp3' },
-      { name: 'R101', tag: 'Musica & Attualità', url: 'https://icy.unitedradio.it/r101' },
-      { name: 'Radio Monte Carlo', tag: 'Musica di classe', url: 'https://icy.unitedradio.it/RMC.mp3' },
-      { name: 'RTL 102.5', tag: 'Very Normal People', url: 'https://streamingv2.shoutcast.com/rtl-1025' },
-      { name: 'Radiofreccia', tag: 'Solo Rock', url: 'https://streamingv2.shoutcast.com/radiofreccia' },
-      { name: 'Radio 24', tag: 'Economia & Attualità', url: 'https://ilsole24ore-radio.akamaized.net/hls/live/2035301/radio24/playlist.m3u8' },
       { name: 'Radio Italia SMI', tag: 'Solo Musica Italiana', url: 'https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/master.m3u8' },
-      { name: 'Radio Sportiva', tag: 'Calcio & Sport 24h', url: 'https://sportiva.inmystream.it/stream/sportiva' }
+      { name: 'Virgin Radio', tag: 'Style Rock', url: 'https://icy.unitedradio.it/Virgin.mp3' }
     ];
 
     let allChannels = [];
@@ -528,7 +519,7 @@
       });
     }
 
-    // --- RADIO WEB PRESET ---
+    // --- RADIO WEB ---
     function renderRadios() {
       const grid = document.getElementById('radio-grid');
       grid.innerHTML = '';
@@ -536,8 +527,8 @@
         const btn = document.createElement('button');
         btn.className = 'radio-btn' + (currentRadioUrl === r.url ? ' playing' : '');
         btn.innerHTML = `
-          <div style="font-weight: 800; font-size: 1.02rem;">📻 ${escapeHtml(r.name)}</div>
-          <div style="font-size: 0.82rem; color: var(--muted); margin-top: 4px;">${escapeHtml(r.tag)}</div>
+          <div style="font-weight: 800; font-size: 1.06rem;">📻 ${escapeHtml(r.name)}</div>
+          <div style="font-size: 0.84rem; color: var(--muted); margin-top: 5px;">${escapeHtml(r.tag)}</div>
         `;
         btn.onclick = () => playRadio(r.name, r.url);
         grid.appendChild(btn);
@@ -552,7 +543,7 @@
       npTitle.textContent = `📻 Radio: ${name}`;
 
       if (url.includes('.m3u8') && Hls.isSupported()) {
-        radioHls = new Hls();
+        radioHls = new Hls({ enableWorker: true });
         radioHls.loadSource(url);
         radioHls.attachMedia(radioAudio);
         radioHls.on(Hls.Events.MANIFEST_PARSED, () => radioAudio.play().catch(() => {}));
@@ -562,7 +553,7 @@
       }
     }
 
-    // --- CARICAMENTO LISTA OPEN-SOURCE RADIO ITALIA (TUNDRAK) ---
+    // --- CARICAMENTO LISTA OPEN-SOURCE RADIO ---
     async function loadOpenSourceRadioM3U() {
       switchTab('tv');
       activeM3USource = 'radio';
@@ -570,7 +561,7 @@
       selectedGroup = '';
       document.getElementById('search-input').value = '';
       const grid = document.getElementById('channel-grid');
-      grid.innerHTML = '<div class="empty-msg">Caricamento lista Radio Italia open-source in corso...</div>';
+      grid.innerHTML = '<div class="empty-msg">Caricamento lista Radio M3U...</div>';
 
       try {
         const res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(OPEN_RADIO_M3U)}`);
@@ -582,7 +573,7 @@
         renderCategoryButtons();
         renderChannels();
       } catch (e) {
-        grid.innerHTML = '<div class="empty-msg">Errore nel caricamento della lista radio open-source.</div>';
+        grid.innerHTML = '<div class="empty-msg">Errore nel caricamento della lista radio.</div>';
       }
     }
 
@@ -650,7 +641,7 @@
       return match ? match[1] : null;
     }
 
-    // --- LISTE M3U (TV / RADIO) ---
+    // --- LISTE M3U ---
     async function unlockWithPin() {
       const pin = document.getElementById('pin-input').value.trim();
       if (!pin) return alert('Inserisci il PIN.');
