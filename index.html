@@ -64,12 +64,15 @@
     .tile-purple { background: linear-gradient(135deg, #6d28d9, #5b21b6); border-color: #8b5cf6; }
     .tile-green { background: linear-gradient(135deg, #15803d, #166534); border-color: #22c55e; }
 
-    /* LINK DAL TELEFONO */
+    /* BOX PANELS */
     .box-panel {
       background: var(--card); padding: 18px; border-radius: 16px;
       border: 1px solid var(--border); margin-bottom: 14px;
     }
-    .box-panel h3 { font-size: 1.15rem; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; }
+    .box-panel h3 {
+      font-size: 1.15rem; margin-bottom: 6px; display: flex; flex-wrap: wrap;
+      align-items: center; justify-content: space-between; gap: 8px;
+    }
     .box-panel p { color: var(--muted); font-size: 0.92rem; margin-bottom: 12px; }
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
@@ -80,19 +83,31 @@
     }
     input:focus { border-color: var(--accent); }
 
-    .link-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
-    .pushed-item {
-      background: #1c2230; border: 1px solid #334155; border-radius: 14px;
-      padding: 14px 16px; min-height: 72px; text-align: left;
-      flex-direction: column; align-items: flex-start; justify-content: center;
+    /* CODA LINK PERMANENTI CON TASTO X */
+    .link-queue { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; margin-top: 12px; }
+    .pushed-card {
+      display: flex; align-items: stretch; background: #1c2230;
+      border: 1px solid #334155; border-radius: 14px; overflow: hidden; min-height: 72px;
     }
-    .pushed-item:hover { border-color: var(--accent); background: #242c3d; }
-    .pushed-title { font-size: 1.05rem; font-weight: 700; color: #fff; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .pushed-meta { font-size: 0.82rem; color: #93c5fd; margin-top: 4px; }
+    .pushed-card:hover { border-color: var(--accent); }
+    .pushed-open {
+      flex: 1; background: transparent; border: 0; border-radius: 0;
+      padding: 12px 14px; text-align: left; flex-direction: column;
+      align-items: flex-start; justify-content: center; min-height: 72px;
+    }
+    .pushed-open:hover { background: #242c3d; }
+    .pushed-del {
+      width: 50px; min-height: 72px; background: #241921; border: 0;
+      border-left: 1px solid #334155; border-radius: 0; color: #f87171;
+      font-size: 1.15rem; padding: 0; flex-shrink: 0;
+    }
+    .pushed-del:hover { background: #7f1d1d; color: #fff; }
+    .pushed-title { font-size: 1.04rem; font-weight: 700; color: #fff; word-break: break-word; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pushed-meta { font-size: 0.8rem; color: #93c5fd; margin-top: 4px; }
 
     /* RADIO WEB */
-    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-    .radio-btn { min-height: 68px; flex-direction: column; align-items: flex-start; padding: 14px; }
+    .radio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)); gap: 10px; }
+    .radio-btn { min-height: 68px; flex-direction: column; align-items: flex-start; padding: 14px; text-align: left; }
     .radio-btn.playing { border-color: #22c55e; background: #132a1c; border-width: 2px; }
 
     /* PLAYER TV / YT */
@@ -132,11 +147,11 @@
 
   <header>
     <div class="brand">▶ <span>Dome</span>Play</div>
-    <div id="weather-box" class="weather-pill">🌤️ Meteo...</div>
+    <div id="weather-box" class="weather-pill">🌤️ Car Mode</div>
     <div class="nav-btns">
       <button id="tab-car" class="active" onclick="switchTab('car')">🚗 Car Mode</button>
       <button id="tab-yt" onclick="switchTab('yt')">🎬 YouTube</button>
-      <button id="tab-tv" onclick="switchTab('tv')">📺 TV M3U</button>
+      <button id="tab-tv" onclick="switchTab('tv')">📺 / 📻 Liste M3U</button>
       <button id="tab-cfg" onclick="switchTab('cfg')">⚙️ Impostazioni</button>
     </div>
   </header>
@@ -152,7 +167,6 @@
 
   <!-- 1. SEZIONE CAR MODE -->
   <section id="sec-car">
-    <!-- SCORCIATOIE GIGANTI -->
     <div class="car-tiles">
       <button class="tile-btn tile-blue" onclick="openExternal('https://gigaplay.app')">
         <span class="tile-icon">📺</span>
@@ -182,7 +196,7 @@
         <span class="tile-icon">📻</span>
         <div>
           <div class="tile-title">Radio Web IT</div>
-          <div class="tile-sub">Audio leggero in viaggio</div>
+          <div class="tile-sub">17 emittenti + Lista M3U</div>
         </div>
       </button>
 
@@ -195,27 +209,30 @@
       </button>
     </div>
 
-    <!-- PONTE LINK RAPIDI DAL TELEFONO (OPPO -> TESLA) -->
+    <!-- PONTE LINK RAPIDI DAL TELEFONO (SALVATI PERMANENTEMENTE) -->
     <div class="box-panel">
       <h3>
-        <span>📲 Link dal Telefono (Oppo → Auto)</span>
-        <button style="min-height: 38px; padding: 6px 12px; font-size: 0.85rem; color: #fca5a5;" onclick="clearPushedLinks()">Svuota</button>
+        <span>📲 Pulsanti Rapidi e Link (Oppo → Auto)</span>
+        <button style="min-height: 38px; padding: 6px 12px; font-size: 0.85rem; color: #fca5a5;" onclick="clearPushedLinks()">Svuota tutti</button>
       </h3>
-      <p>Incolla un link o un indirizzo sull'Oppo e premi <strong>Invia all'Auto</strong>: comparirà subito qui sotto come pulsante grande da toccare senza copia-incolla.</p>
+      <p>I pulsanti restano salvati nel browser dell'auto fino a quando non li elimini con <strong>✕</strong> (max 20 pulsanti).</p>
       <div class="row">
-        <input type="text" id="push-url" placeholder="Incolla link (es. Maps, YouTube, sito)..." />
-        <input type="text" id="push-label" placeholder="Etichetta opzionale (es. Ristorante)" style="max-width: 240px;" />
-        <button class="active" onclick="sendLinkToCar()">🚀 Invia all'Auto</button>
+        <input type="text" id="push-url" placeholder="Incolla link o indirizzo (es. Maps, YouTube, sito)..." />
+        <input type="text" id="push-label" placeholder="Nome pulsante (es. Casa, Ristorante)" style="max-width: 260px;" />
+        <button class="active" onclick="sendLinkToCar()">🚀 Salva / Invia</button>
       </div>
       <div id="pushed-list" class="link-queue">
-        <div class="empty-msg">Nessun link inviato dal telefono al momento.</div>
+        <div class="empty-msg">Nessun pulsante salvato al momento.</div>
       </div>
     </div>
 
     <!-- RADIO WEB ITALIANE -->
     <div id="radio-panel" class="box-panel">
-      <h3>📻 Radio Web Dirette (Zero buffering)</h3>
-      <p>Flussi solo audio a bassissimo consumo dati, ideali durante la guida.</p>
+      <h3>
+        <span>📻 Radio Web Nazionali (Zero buffering)</span>
+        <button class="active" style="min-height: 40px; padding: 8px 14px; font-size: 0.9rem;" onclick="loadOpenSourceRadioM3U()">📂 Apri Lista Completa Radio IT (M3U)</button>
+      </h3>
+      <p>Tocca una radio per avviarla subito, oppure apri la lista open-source completa con decine di emittenti locali e tematiche.</p>
       <div id="radio-grid" class="radio-grid"></div>
     </div>
   </section>
@@ -234,10 +251,14 @@
     </div>
   </section>
 
-  <!-- 3. SEZIONE TV M3U DI RISERVA -->
+  <!-- 3. SEZIONE LISTE M3U (TV PRIVATA + RADIO OPEN-SOURCE) -->
   <section id="sec-tv" class="hidden">
     <div class="row" style="margin-bottom: 12px;">
-      <input type="text" id="search-input" placeholder="Cerca canale nella lista M3U..." oninput="renderChannels()" />
+      <button id="btn-src-tv" class="active" onclick="loadPrivateTvM3U()">📺 Lista TV Privata (PIN)</button>
+      <button id="btn-src-radio" onclick="loadOpenSourceRadioM3U()">📻 Lista Radio Italia (Open-Source)</button>
+    </div>
+    <div class="row" style="margin-bottom: 12px;">
+      <input type="text" id="search-input" placeholder="Cerca canale o radio nella lista..." oninput="renderChannels()" />
       <button id="btn-sd" onclick="toggleSD()">Solo SD: OFF</button>
       <button id="btn-fav" onclick="toggleFavFilter()">★ Preferiti: OFF</button>
     </div>
@@ -259,7 +280,7 @@
       </div>
     </div>
     <div class="box-panel">
-      <h3>URL M3U alternativo</h3>
+      <h3>URL M3U personalizzato</h3>
       <div class="row">
         <input type="url" id="m3u-url" placeholder="http:// o https://..." />
         <button class="active" onclick="saveAndLoadM3U()">Carica URL</button>
@@ -270,20 +291,37 @@
   <audio id="radio-audio" crossorigin="anonymous"></audio>
 
   <script>
+    const OPEN_RADIO_M3U = 'https://raw.githubusercontent.com/Tundrak/IPTV-Italia/main/ipradioita.m3u';
+
     const RADIOS = [
       { name: 'Rai Radio 1', tag: 'News & Sport', url: 'https://icestreaming.rai.it/1.mp3' },
       { name: 'Rai Radio 2', tag: 'Musica & Intrattenimento', url: 'https://icestreaming.rai.it/2.mp3' },
+      { name: 'Rai Radio 3', tag: 'Cultura & Classica', url: 'https://icestreaming.rai.it/3.mp3' },
+      { name: 'Rai Isoradio', tag: 'Viabilità & Info Traffico', url: 'https://icestreaming.rai.it/6.mp3' },
       { name: 'RDS 100% Grandi Successi', tag: 'Pop & Hit', url: 'https://icstream.rds.radio/rds' },
-      { name: 'Radio 24', tag: 'Economia & Attualità', url: 'https://ilsole24ore-radio.akamaized.net/hls/live/2035301/radio24/playlist.m3u8' },
       { name: 'Radio Deejay', tag: 'Musica & Talk', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiodeejay/radiodeejay/master_ma.m3u8' },
-      { name: 'Radio Capital', tag: 'Classici & News', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiocapital/radiocapital/master_ma.m3u8' }
+      { name: 'Radio Capital', tag: 'Classici & News', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiocapital/radiocapital/master_ma.m3u8' },
+      { name: 'm2o', tag: 'Dance & Elettronica', url: 'https://4c4b867c89244861ac216426883d1ad0.msvdn.net/radiom2o/radiom2o/master_ma.m3u8' },
+      { name: 'Radio 105', tag: 'Hit & Intrattenimento', url: 'https://icy.unitedradio.it/Radio105.mp3' },
+      { name: 'Virgin Radio', tag: 'Style Rock', url: 'https://icy.unitedradio.it/Virgin.mp3' },
+      { name: 'R101', tag: 'Musica & Attualità', url: 'https://icy.unitedradio.it/r101' },
+      { name: 'Radio Monte Carlo', tag: 'Musica di classe', url: 'https://icy.unitedradio.it/RMC.mp3' },
+      { name: 'RTL 102.5', tag: 'Very Normal People', url: 'https://streamingv2.shoutcast.com/rtl-1025' },
+      { name: 'Radiofreccia', tag: 'Solo Rock', url: 'https://streamingv2.shoutcast.com/radiofreccia' },
+      { name: 'Radio 24', tag: 'Economia & Attualità', url: 'https://ilsole24ore-radio.akamaized.net/hls/live/2035301/radio24/playlist.m3u8' },
+      { name: 'Radio Italia SMI', tag: 'Solo Musica Italiana', url: 'https://radioitaliasmi.akamaized.net/hls/live/2093120/RISMI/master.m3u8' },
+      { name: 'Radio Sportiva', tag: 'Calcio & Sport 24h', url: 'https://sportiva.inmystream.it/stream/sportiva' }
     ];
 
     let allChannels = [];
     let selectedGroup = '';
+    let activeM3USource = 'tv';
     let onlySD = localStorage.getItem('dp_only_sd') === '1';
     let onlyFav = false;
     let favorites = JSON.parse(localStorage.getItem('dp_favs') || '[]');
+    let savedLinks = JSON.parse(localStorage.getItem('dp_saved_links') || '[]');
+    let deletedLinkIds = JSON.parse(localStorage.getItem('dp_deleted_links') || '[]');
+
     let currentStreamUrl = '';
     let currentRadioUrl = '';
     let hls = null;
@@ -297,6 +335,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderRadios();
+      renderPushedLinks(savedLinks);
       updateFilterButtons();
       loadWeather();
 
@@ -328,13 +367,9 @@
       document.getElementById('radio-panel').scrollIntoView({ behavior: 'smooth' });
     }
 
-    // METEO LOCALE (Open-Meteo senza API key)
     function loadWeather() {
       const box = document.getElementById('weather-box');
-      if (!navigator.geolocation) {
-        box.textContent = '🌤️ Car Mode';
-        return;
-      }
+      if (!navigator.geolocation) return;
       navigator.geolocation.getCurrentPosition(async pos => {
         try {
           const { latitude, longitude } = pos.coords;
@@ -342,22 +377,37 @@
           const data = await res.json();
           const temp = Math.round(data.current_weather.temperature);
           box.textContent = `🌡️ ${temp}°C`;
-        } catch (e) {
-          box.textContent = '🚗 Car Mode';
-        }
-      }, () => {
-        box.textContent = '🚗 Car Mode';
-      }, { timeout: 5000 });
+        } catch (e) {}
+      }, () => {}, { timeout: 5000 });
     }
 
-    // LINK RAPIDI OPPO -> TESLA
+    // --- GESTIONE PULSANTI PERMANENTI + SYNC VERCEL ---
+    function persistLocalLinks() {
+      savedLinks = savedLinks.slice(0, 20);
+      localStorage.setItem('dp_saved_links', JSON.stringify(savedLinks));
+      localStorage.setItem('dp_deleted_links', JSON.stringify(deletedLinkIds.slice(-100)));
+    }
+
     async function fetchPushedLinks() {
       const pin = localStorage.getItem('dp_pin') || '2305';
       try {
         const res = await fetch(`/api/proxy?type=links&pin=${encodeURIComponent(pin)}`);
         if (!res.ok) return;
         const data = await res.json();
-        renderPushedLinks(data.items || []);
+        const remoteItems = data.items || [];
+
+        let changed = false;
+        remoteItems.forEach(rItem => {
+          if (!deletedLinkIds.includes(rItem.id) && !savedLinks.some(s => s.id === rItem.id)) {
+            savedLinks.unshift(rItem);
+            changed = true;
+          }
+        });
+
+        if (changed) {
+          persistLocalLinks();
+          renderPushedLinks(savedLinks);
+        }
       } catch (e) {}
     }
 
@@ -370,45 +420,92 @@
         ? rawUrl
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawUrl)}`;
 
+      const newItem = {
+        id: Date.now().toString(),
+        url: formattedUrl,
+        label: label || rawUrl,
+        time: new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })
+      };
+
+      // Salva subito in locale
+      savedLinks.unshift(newItem);
+      persistLocalLinks();
+      renderPushedLinks(savedLinks);
+
+      document.getElementById('push-url').value = '';
+      document.getElementById('push-label').value = '';
+
+      // Invia anche al ponte Vercel per l'altro dispositivo
       const pin = localStorage.getItem('dp_pin') || '2305';
-      const res = await fetch(`/api/proxy?type=push`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, url: formattedUrl, label: label || rawUrl })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        document.getElementById('push-url').value = '';
-        document.getElementById('push-label').value = '';
-        renderPushedLinks(data.items || []);
-      }
+      try {
+        const res = await fetch(`/api/proxy?type=push`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin, url: formattedUrl, label: newItem.label })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          (data.items || []).forEach(r => {
+            if (!deletedLinkIds.includes(r.id) && !savedLinks.some(s => s.id === r.id)) {
+              savedLinks.unshift(r);
+            }
+          });
+          persistLocalLinks();
+          renderPushedLinks(savedLinks);
+        }
+      } catch (e) {}
+    }
+
+    async function deleteSingleLink(id) {
+      deletedLinkIds.push(id);
+      savedLinks = savedLinks.filter(item => item.id !== id);
+      persistLocalLinks();
+      renderPushedLinks(savedLinks);
+
+      const pin = localStorage.getItem('dp_pin') || '2305';
+      try {
+        await fetch(`/api/proxy?type=push`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin, action: 'delete', id })
+        });
+      } catch (e) {}
     }
 
     async function clearPushedLinks() {
+      savedLinks.forEach(item => deletedLinkIds.push(item.id));
+      savedLinks = [];
+      persistLocalLinks();
+      renderPushedLinks([]);
+
       const pin = localStorage.getItem('dp_pin') || '2305';
-      const res = await fetch(`/api/proxy?type=push`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin, action: 'clear' })
-      });
-      if (res.ok) renderPushedLinks([]);
+      try {
+        await fetch(`/api/proxy?type=push`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin, action: 'clear' })
+        });
+      } catch (e) {}
     }
 
     function renderPushedLinks(items) {
       const box = document.getElementById('pushed-list');
       if (!items.length) {
-        box.innerHTML = '<div class="empty-msg">Nessun link inviato dal telefono al momento.</div>';
+        box.innerHTML = '<div class="empty-msg">Nessun pulsante salvato al momento.</div>';
         return;
       }
       box.innerHTML = '';
       items.forEach(item => {
-        const btn = document.createElement('button');
-        btn.className = 'pushed-item';
-        btn.innerHTML = `
+        const card = document.createElement('div');
+        card.className = 'pushed-card';
+
+        const openBtn = document.createElement('button');
+        openBtn.className = 'pushed-open';
+        openBtn.innerHTML = `
           <div class="pushed-title">🔗 ${escapeHtml(item.label)}</div>
-          <div class="pushed-meta">Inviato alle ${escapeHtml(item.time)} • Tocca per aprire</div>
+          <div class="pushed-meta">Salvato alle ${escapeHtml(item.time)} • Tocca per aprire</div>
         `;
-        btn.onclick = () => {
+        openBtn.onclick = () => {
           const ytId = extractYouTubeId(item.url);
           if (ytId) {
             switchTab('yt');
@@ -417,11 +514,20 @@
             openExternal(item.url);
           }
         };
-        box.appendChild(btn);
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'pushed-del';
+        delBtn.title = 'Elimina questo pulsante';
+        delBtn.textContent = '✕';
+        delBtn.onclick = () => deleteSingleLink(item.id);
+
+        card.appendChild(openBtn);
+        card.appendChild(delBtn);
+        box.appendChild(card);
       });
     }
 
-    // RADIO WEB
+    // --- RADIO WEB PRESET ---
     function renderRadios() {
       const grid = document.getElementById('radio-grid');
       grid.innerHTML = '';
@@ -444,7 +550,7 @@
       globalBar.classList.remove('hidden');
       npTitle.textContent = `📻 Radio: ${name}`;
 
-      if (url.endsWith('.m3u8') && Hls.isSupported()) {
+      if (url.includes('.m3u8') && Hls.isSupported()) {
         radioHls = new Hls();
         radioHls.loadSource(url);
         radioHls.attachMedia(radioAudio);
@@ -455,7 +561,46 @@
       }
     }
 
-    // YOUTUBE
+    // --- CARICAMENTO LISTA OPEN-SOURCE RADIO ITALIA (TUNDRAK) ---
+    async function loadOpenSourceRadioM3U() {
+      switchTab('tv');
+      activeM3USource = 'radio';
+      updateSourceButtons();
+      selectedGroup = '';
+      document.getElementById('search-input').value = '';
+      const grid = document.getElementById('channel-grid');
+      grid.innerHTML = '<div class="empty-msg">Caricamento lista Radio Italia open-source in corso...</div>';
+
+      try {
+        const res = await fetch(`/api/proxy?type=m3u&url=${encodeURIComponent(OPEN_RADIO_M3U)}`);
+        if (!res.ok) throw new Error();
+        const text = await res.text();
+        allChannels = parseM3U(text);
+        renderCategoryButtons();
+        // Mostra subito i primi risultati o le categorie
+        const groups = [...new Set(allChannels.map(c => c.group).filter(Boolean))];
+        if (groups.length === 1) selectedGroup = groups[0];
+        renderCategoryButtons();
+        renderChannels();
+      } catch (e) {
+        grid.innerHTML = '<div class="empty-msg">Errore nel caricamento della lista radio open-source.</div>';
+      }
+    }
+
+    async function loadPrivateTvM3U() {
+      activeM3USource = 'tv';
+      updateSourceButtons();
+      selectedGroup = '';
+      const savedPin = localStorage.getItem('dp_pin') || '2305';
+      await fetchProtectedM3U(savedPin);
+    }
+
+    function updateSourceButtons() {
+      document.getElementById('btn-src-tv').classList.toggle('active', activeM3USource === 'tv');
+      document.getElementById('btn-src-radio').classList.toggle('active', activeM3USource === 'radio');
+    }
+
+    // --- YOUTUBE ---
     async function searchYouTube() {
       const raw = document.getElementById('yt-query').value.trim();
       if (!raw) return;
@@ -506,7 +651,7 @@
       return match ? match[1] : null;
     }
 
-    // TV M3U
+    // --- LISTE M3U (TV / RADIO) ---
     async function unlockWithPin() {
       const pin = document.getElementById('pin-input').value.trim();
       if (!pin) return alert('Inserisci il PIN.');
@@ -549,7 +694,7 @@
           const commaIdx = line.lastIndexOf(',');
           currentName = commaIdx !== -1 ? line.substring(commaIdx + 1).trim() : 'Canale';
           const gm = line.match(/group-title="([^"]*)"/i);
-          currentGroup = gm ? gm[1].trim() : 'Altro';
+          currentGroup = gm ? gm[1].trim() : 'Radio / Canali';
         } else if (line && !line.startsWith('#')) {
           list.push({ name: currentName || 'Canale', group: currentGroup || 'Altro', url: line });
           currentName = ''; currentGroup = '';
@@ -611,17 +756,22 @@
         grid.innerHTML = '<div class="empty-msg">Nessuna lista M3U caricata.</div>';
         return;
       }
-      if (!selectedGroup && !query && !onlyFav) {
+      if (!selectedGroup && !query && !onlyFav && activeM3USource === 'tv') {
         grid.innerHTML = '<div class="empty-msg">Seleziona una categoria qui sopra o cerca un canale.</div>';
         return;
       }
       const filtered = allChannels.filter(ch => {
         if (selectedGroup && ch.group !== selectedGroup) return false;
         if (query && !ch.name.toLowerCase().includes(query)) return false;
-        if (onlySD && !/\bsd\b/i.test(ch.name)) return false;
+        if (onlySD && activeM3USource === 'tv' && !/\bsd\b/i.test(ch.name)) return false;
         if (onlyFav && !favorites.includes(ch.url)) return false;
         return true;
-      }).slice(0, 120);
+      }).slice(0, 150);
+
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="empty-msg">Nessun risultato con questi filtri.</div>';
+        return;
+      }
 
       grid.innerHTML = '';
       filtered.forEach(ch => {
@@ -630,9 +780,9 @@
         const isSD = /\bsd\b/i.test(ch.name);
         const isFav = favorites.includes(ch.url);
         btn.innerHTML = `
-          <div class="ch-name">${escapeHtml(ch.name)}</div>
+          <div class="ch-name">${activeM3USource === 'radio' ? '📻 ' : ''}${escapeHtml(ch.name)}</div>
           <div class="ch-tag">
-            ${isSD ? '<span class="badge-sd">SD</span> • ' : ''}
+            ${isSD && activeM3USource === 'tv' ? '<span class="badge-sd">SD</span> • ' : ''}
             <span>${escapeHtml(ch.group)}</span> • 
             <span onclick="toggleFavorite(event, '${ch.url.replace(/'/g, "\\'")}')">${isFav ? '★ Salvato' : '☆ Preferito'}</span>
           </div>
@@ -646,11 +796,29 @@
       stopAll();
       currentStreamUrl = url;
       renderChannels();
+
+      const streamUrl = url.startsWith('http://') ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}` : url;
+      const isAudioOnly = activeM3USource === 'radio' || /\.(mp3|aac|ogg|m4a)(\?|$)/i.test(url);
+
+      if (isAudioOnly) {
+        globalBar.classList.remove('hidden');
+        npTitle.textContent = `📻 ${name}`;
+        if (url.includes('.m3u8') && Hls.isSupported()) {
+          radioHls = new Hls();
+          radioHls.loadSource(streamUrl);
+          radioHls.attachMedia(radioAudio);
+          radioHls.on(Hls.Events.MANIFEST_PARSED, () => radioAudio.play().catch(() => {}));
+        } else {
+          radioAudio.src = streamUrl;
+          radioAudio.play().catch(() => {});
+        }
+        return;
+      }
+
       document.getElementById('tv-player-wrap').classList.remove('hidden');
       globalBar.classList.remove('hidden');
       npTitle.textContent = `📺 ${name}`;
 
-      const streamUrl = url.startsWith('http://') ? `/api/proxy?type=stream&url=${encodeURIComponent(url)}` : url;
       if (Hls.isSupported() && !url.endsWith('.mp4')) {
         hls = new Hls({ maxBufferLength: 20, backBufferLength: 10, enableWorker: true });
         hls.loadSource(streamUrl);
